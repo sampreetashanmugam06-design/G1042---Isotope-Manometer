@@ -12,9 +12,16 @@ const CLEAN_PASS_TIME_BONUS_SECONDS = 10;
 const TANK_BLOWOUT_THRESHOLD_MPA = 3;
 const TANK_PRESSURE_RISE_MPA_PER_SECOND = 0.02;
 const INITIAL_TANK_PRESSURES_MPA = Object.freeze([2.4, 1.8]);
+const HAZARD_RING_RADIUS = 122;
+const HAZARD_ANGULAR_SPEED = 0.9;
+const HAZARD_PARTICLE_INTERVAL = 0.045;
+const HAZARD_PARTICLE_LIFETIME = 1.1;
 const INITIAL_UNIT_PRESSURES = Object.freeze([0.42, 0.28]);
 let unitPressures = [...INITIAL_UNIT_PRESSURES];
 let tankPressuresMpa = [...INITIAL_TANK_PRESSURES_MPA];
+const hazardParticles = [];
+let hazardAngle = 0;
+let hazardSpawnAccumulator = 0;
 const LEVELS = Object.freeze([
   Object.freeze({
     id: 1,
@@ -547,6 +554,7 @@ function resizeCanvas() {
 
 function update(deltaTime) {
   elapsedTime += deltaTime;
+  updateParticleHazard(deltaTime);
   if (currentState === GAME_STATES.playing) {
     timeRemaining = Math.max(0, timeRemaining - deltaTime);
     tankPressuresMpa = tankPressuresMpa.map((pressure) => (
@@ -571,6 +579,33 @@ function update(deltaTime) {
     }
   }
   triggerCleanPassIfReady();
+}
+
+function updateParticleHazard(deltaTime) {
+  hazardAngle = (hazardAngle + HAZARD_ANGULAR_SPEED * deltaTime) % (Math.PI * 2);
+
+  for (const particle of hazardParticles) {
+    particle.age += deltaTime;
+  }
+  for (let index = hazardParticles.length - 1; index >= 0; index -= 1) {
+    if (hazardParticles[index].age >= HAZARD_PARTICLE_LIFETIME) {
+      hazardParticles.splice(index, 1);
+    }
+  }
+
+  let timeUntilSpawn = HAZARD_PARTICLE_INTERVAL - hazardSpawnAccumulator;
+  hazardSpawnAccumulator += deltaTime;
+  while (hazardSpawnAccumulator >= HAZARD_PARTICLE_INTERVAL) {
+    const particleAngle = hazardAngle - HAZARD_ANGULAR_SPEED * (deltaTime - timeUntilSpawn);
+    hazardParticles.push({
+      x: GAME_WIDTH / 2 + Math.cos(particleAngle) * HAZARD_RING_RADIUS,
+      y: GAME_HEIGHT / 2 + Math.sin(particleAngle) * HAZARD_RING_RADIUS,
+      age: Math.max(0, deltaTime - timeUntilSpawn),
+      size: 1.5 + Math.random() * 1.8,
+    });
+    hazardSpawnAccumulator -= HAZARD_PARTICLE_INTERVAL;
+    timeUntilSpawn += HAZARD_PARTICLE_INTERVAL;
+  }
 }
 
 function handleKeyDown(event) {
@@ -956,6 +991,8 @@ function drawCyclotron() {
   context.fillText("ION CORE", 0, 4);
   context.restore();
 
+  drawParticleHazard();
+
   for (const [index, target] of getCurrentLevel().targets.entries()) {
     const { x, y } = target.position;
     const color = index === 0 ? "#65e0e8" : "#f0c578";
@@ -1002,6 +1039,46 @@ function drawCyclotron() {
     centerX,
     GAME_HEIGHT - 49
   );
+  context.fillStyle = "rgba(239, 129, 151, 0.78)";
+  context.textAlign = "right";
+  context.fillText("ORBITAL PARTICLE HAZARD", GAME_WIDTH - 36, 35);
+}
+
+function drawParticleHazard() {
+  context.save();
+  for (const particle of hazardParticles) {
+    const progress = particle.age / HAZARD_PARTICLE_LIFETIME;
+    context.globalAlpha = (1 - progress) ** 1.6;
+    context.fillStyle = "#ff8a9b";
+    context.shadowColor = "#ff536f";
+    context.shadowBlur = 8 * (1 - progress);
+    context.beginPath();
+    context.arc(
+      particle.x,
+      particle.y,
+      particle.size * (1 - progress * 0.55),
+      0,
+      Math.PI * 2
+    );
+    context.fill();
+  }
+
+  const hazardX = GAME_WIDTH / 2 + Math.cos(hazardAngle) * HAZARD_RING_RADIUS;
+  const hazardY = GAME_HEIGHT / 2 + Math.sin(hazardAngle) * HAZARD_RING_RADIUS;
+  context.globalAlpha = 1;
+  context.shadowColor = "#ff405f";
+  context.shadowBlur = 17;
+  context.fillStyle = "#fff0f2";
+  context.beginPath();
+  context.arc(hazardX, hazardY, 4, 0, Math.PI * 2);
+  context.fill();
+  context.shadowBlur = 0;
+  context.strokeStyle = "rgba(255, 110, 133, 0.82)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.arc(hazardX, hazardY, 8, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
 }
 
 function render() {
