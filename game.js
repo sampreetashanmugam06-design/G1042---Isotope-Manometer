@@ -297,10 +297,240 @@ function handleKeyUp(event) {
   }
 }
 
+function drawTank(x, y, label, pressure, accentColor) {
+  const width = 94;
+  const height = 190;
+  const centerX = x + width / 2;
+  const centerY = y + height / 2;
+
+  context.save();
+  context.save();
+  context.shadowColor = accentColor;
+  context.shadowBlur = 14;
+  context.strokeStyle = `${accentColor}88`;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.roundRect(x, y, width, height, 18);
+  context.stroke();
+  context.restore();
+
+  context.fillStyle = "rgba(16, 36, 48, 0.72)";
+  context.beginPath();
+  context.roundRect(x + 4, y + 4, width - 8, height - 8, 14);
+  context.fill();
+
+  context.fillStyle = "#142c39";
+  context.fillRect(centerX - 15, y - 12, 30, 13);
+  context.fillRect(centerX - 20, y + height - 1, 40, 8);
+  context.strokeStyle = "rgba(122, 170, 190, 0.35)";
+  context.lineWidth = 1;
+  context.strokeRect(centerX - 15, y - 12, 30, 13);
+  context.strokeRect(centerX - 20, y + height - 1, 40, 8);
+
+  context.strokeStyle = "rgba(117, 159, 178, 0.22)";
+  context.beginPath();
+  context.moveTo(x + 13, y + 20);
+  context.lineTo(x + 13, y + height - 20);
+  context.moveTo(x + width - 13, y + 20);
+  context.lineTo(x + width - 13, y + height - 20);
+  context.stroke();
+
+  const gaugeY = y + 56;
+  context.fillStyle = "#08131c";
+  context.strokeStyle = "rgba(129, 175, 191, 0.38)";
+  context.beginPath();
+  context.arc(centerX, gaugeY, 25, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.strokeStyle = "rgba(137, 176, 190, 0.55)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.arc(centerX, gaugeY, 18, Math.PI * 0.9, Math.PI * 2.1);
+  context.stroke();
+  context.strokeStyle = accentColor;
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(centerX, gaugeY);
+  context.lineTo(centerX + 10, gaugeY - 9);
+  context.stroke();
+  context.fillStyle = accentColor;
+  context.beginPath();
+  context.arc(centerX, gaugeY, 2.5, 0, Math.PI * 2);
+  context.fill();
+
+  context.fillStyle = "#7792a2";
+  context.font = "600 9px Segoe UI, sans-serif";
+  context.textAlign = "center";
+  context.fillText(label, centerX, y + 104);
+  context.fillStyle = "#d7e5ed";
+  context.font = "600 13px Segoe UI, sans-serif";
+  context.fillText(pressure, centerX, y + 124);
+  context.fillStyle = accentColor;
+  context.fillRect(centerX - 18, y + 143, 36, 2);
+  context.fillStyle = "rgba(85, 217, 232, 0.14)";
+  context.fillRect(centerX - 18, y + 151, 36, 5);
+  context.fillStyle = accentColor;
+  context.fillRect(centerX - 18, y + 151, label === "TANK 01" ? 25 : 18, 5);
+  context.restore();
+}
+
+function drawPipe(startX, endX, y, accentColor) {
+  context.save();
+  context.lineCap = "round";
+  context.strokeStyle = "rgba(71, 113, 133, 0.45)";
+  context.lineWidth = 12;
+  context.beginPath();
+  context.moveTo(startX, y);
+  context.lineTo(endX, y);
+  context.stroke();
+
+  context.strokeStyle = "rgba(8, 19, 28, 0.95)";
+  context.lineWidth = 6;
+  context.beginPath();
+  context.moveTo(startX, y);
+  context.lineTo(endX, y);
+  context.stroke();
+
+  context.strokeStyle = accentColor;
+  context.globalAlpha = 0.62 + Math.sin(elapsedTime * 2) * 0.18;
+  context.lineWidth = 2;
+  context.setLineDash([10, 12]);
+  context.lineDashOffset = -elapsedTime * 24;
+  context.beginPath();
+  context.moveTo(startX, y);
+  context.lineTo(endX, y);
+  context.stroke();
+  context.setLineDash([]);
+
+  for (const x of [startX, endX]) {
+    context.fillStyle = "#142d3a";
+    context.fillRect(x - 6, y - 11, 12, 22);
+    context.strokeStyle = "rgba(117, 177, 194, 0.45)";
+    context.lineWidth = 1;
+    context.strokeRect(x - 6, y - 11, 12, 22);
+  }
+  context.restore();
+}
+
+function drawCyclotron() {
+  const centerX = GAME_WIDTH / 2;
+  const centerY = GAME_HEIGHT / 2;
+  const pulse = 0.5 + Math.sin(elapsedTime * 1.8) * 0.5;
+
+  context.save();
+  context.strokeStyle = "rgba(72, 125, 148, 0.09)";
+  context.lineWidth = 1;
+  for (let x = 40; x < GAME_WIDTH; x += 40) {
+    context.beginPath();
+    context.moveTo(x, 24);
+    context.lineTo(x, GAME_HEIGHT - 24);
+    context.stroke();
+  }
+  for (let y = 30; y < GAME_HEIGHT; y += 40) {
+    context.beginPath();
+    context.moveTo(30, y);
+    context.lineTo(GAME_WIDTH - 30, y);
+    context.stroke();
+  }
+  context.restore();
+
+  drawPipe(190, 340, centerY + 55, "#55d9e8");
+  drawPipe(620, 770, centerY + 55, "#e6b86b");
+  drawTank(96, 175, "TANK 01", "2.4 MPa", "#55d9e8");
+  drawTank(770, 175, "TANK 02", "1.8 MPa", "#e6b86b");
+
+  context.save();
+  context.translate(centerX, centerY);
+
+  context.shadowColor = "rgba(57, 187, 209, 0.26)";
+  context.shadowBlur = 26;
+  context.fillStyle = "rgba(8, 20, 29, 0.88)";
+  context.beginPath();
+  context.arc(0, 0, 158, 0, Math.PI * 2);
+  context.fill();
+  context.shadowBlur = 0;
+
+  const ringRadii = [70, 94, 122, 150];
+  ringRadii.forEach((radius, index) => {
+    context.beginPath();
+    context.strokeStyle = index % 2 === 0
+      ? `rgba(80, 198, 213, ${0.38 + pulse * 0.16})`
+      : "rgba(102, 145, 164, 0.27)";
+    context.lineWidth = index === 3 ? 3 : 1.5;
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.stroke();
+  });
+
+  context.save();
+  context.rotate(elapsedTime * 0.12);
+  context.strokeStyle = "rgba(93, 215, 225, 0.62)";
+  context.lineWidth = 2;
+  context.setLineDash([5, 12]);
+  context.beginPath();
+  context.arc(0, 0, 134, 0, Math.PI * 2);
+  context.stroke();
+  context.restore();
+
+  for (let tick = 0; tick < 48; tick += 1) {
+    const angle = (tick / 48) * Math.PI * 2;
+    const innerRadius = tick % 4 === 0 ? 143 : 147;
+    const outerRadius = 153;
+    context.strokeStyle = tick % 4 === 0
+      ? "rgba(110, 209, 219, 0.68)"
+      : "rgba(110, 170, 186, 0.36)";
+    context.lineWidth = tick % 4 === 0 ? 1.5 : 1;
+    context.beginPath();
+    context.moveTo(Math.cos(angle) * innerRadius, Math.sin(angle) * innerRadius);
+    context.lineTo(Math.cos(angle) * outerRadius, Math.sin(angle) * outerRadius);
+    context.stroke();
+  }
+
+  context.fillStyle = "rgba(42, 115, 132, 0.16)";
+  context.strokeStyle = "rgba(115, 222, 228, 0.58)";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(0, 0, 45, 0, Math.PI * 2);
+  context.fill();
+  context.stroke();
+  context.fillStyle = "#c0f4f3";
+  context.font = "700 10px Segoe UI, sans-serif";
+  context.textAlign = "center";
+  context.fillText("ION CORE", 0, 4);
+  context.restore();
+
+  for (const [index, target] of getCurrentLevel().targets.entries()) {
+    const { x, y } = target.position;
+    const color = index === 0 ? "#65e0e8" : "#f0c578";
+    context.save();
+    context.shadowColor = color;
+    context.shadowBlur = 15 + pulse * 5;
+    context.fillStyle = color;
+    context.beginPath();
+    context.arc(x, y, 4 + pulse, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+    context.strokeStyle = `${color}aa`;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(x, y, 12 + pulse * 2, 0, Math.PI * 2);
+    context.stroke();
+    context.restore();
+  }
+
+  context.fillStyle = "rgba(131, 169, 185, 0.7)";
+  context.font = "600 9px Segoe UI, sans-serif";
+  context.textAlign = "center";
+  context.fillText("CYCLOTRON CONTAINMENT ARRAY", centerX, 72);
+  context.fillStyle = "rgba(107, 142, 158, 0.65)";
+  context.font = "8px Segoe UI, sans-serif";
+  context.fillText("MAGNETIC FIELD: ACTIVE", centerX, GAME_HEIGHT - 35);
+}
+
 function render() {
   context.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
   context.fillStyle = "#09131e";
   context.fillRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
+  drawCyclotron();
 }
 
 function gameLoop(timestamp) {
