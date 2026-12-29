@@ -175,6 +175,67 @@ h2 {
   color: #71e0b4;
 }
 
+#timerDisplay {
+  display: inline-block;
+  color: #e4edf6;
+}
+
+.timer-bonus {
+  display: inline-block;
+  margin-left: 4px;
+  color: #71e0b4;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  opacity: 0;
+}
+
+.timer-bonus[hidden] {
+  display: none;
+}
+
+.timer-bonus-visible {
+  animation: timer-bonus-flash 1.2s ease-out forwards;
+}
+
+.timer-extension-flash {
+  animation: timer-extension-flash 900ms ease-out;
+}
+
+@keyframes timer-extension-flash {
+  0% {
+    color: #e4edf6;
+    text-shadow: none;
+    transform: scale(1);
+  }
+  25% {
+    color: #71e0b4;
+    text-shadow: 0 0 12px rgba(113, 224, 180, 0.8);
+    transform: scale(1.18);
+  }
+  100% {
+    color: #e4edf6;
+    text-shadow: none;
+    transform: scale(1);
+  }
+}
+
+@keyframes timer-bonus-flash {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  20%,
+  75% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
 .canvas-frame {
   position: relative;
   padding: 1px;

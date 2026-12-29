@@ -7,6 +7,8 @@ const GAME_HEIGHT = 540;
 const MIN_PRESSURE = 0;
 const MAX_PRESSURE = 1.5;
 const PRESSURE_STEP = 0.05;
+const STARTING_TIME_SECONDS = 60;
+const CLEAN_PASS_TIME_BONUS_SECONDS = 10;
 const INITIAL_UNIT_PRESSURES = Object.freeze([0.42, 0.28]);
 let unitPressures = [...INITIAL_UNIT_PRESSURES];
 const LEVELS = Object.freeze([
@@ -119,9 +121,13 @@ const activePlayerLabel = document.getElementById("activePlayerLabel");
 const comboLabel = document.getElementById("comboCount");
 const playerOneScore = document.getElementById("playerOneScore");
 const playerTwoScore = document.getElementById("playerTwoScore");
+const timerDisplay = document.getElementById("timerDisplay");
+const timerBonus = document.getElementById("timerBonus");
 
 let previousFrameTime = 0;
 let elapsedTime = 0;
+let timeRemaining = STARTING_TIME_SECONDS;
+let timerBonusTimeout = 0;
 let currentState = GAME_STATES.start;
 let currentLevelIndex = 0;
 let activeUnitIndex = 0;
@@ -135,6 +141,54 @@ function getCurrentLevel() {
 
 function getPlayerName(index) {
   return `Player ${index + 1}`;
+}
+
+function formatTime(seconds) {
+  const totalSeconds = Math.max(0, Math.ceil(seconds));
+  const minutes = Math.floor(totalSeconds / 60);
+  const remainingSeconds = totalSeconds % 60;
+  return `${String(minutes).padStart(2, "0")}:${String(remainingSeconds).padStart(2, "0")}`;
+}
+
+function renderTimer() {
+  const formattedTime = formatTime(timeRemaining);
+  if (timerDisplay.textContent !== formattedTime) {
+    timerDisplay.textContent = formattedTime;
+  }
+}
+
+function showTimerExtension() {
+  timeRemaining += CLEAN_PASS_TIME_BONUS_SECONDS;
+  renderTimer();
+  timerBonus.textContent = `+${CLEAN_PASS_TIME_BONUS_SECONDS}s`;
+  timerBonus.hidden = false;
+  timerDisplay.classList.remove("timer-extension-flash");
+  timerBonus.classList.remove("timer-bonus-visible");
+  void timerDisplay.offsetWidth;
+  timerDisplay.classList.add("timer-extension-flash");
+  timerBonus.classList.add("timer-bonus-visible");
+
+  if (timerBonusTimeout) {
+    window.clearTimeout(timerBonusTimeout);
+  }
+  timerBonusTimeout = window.setTimeout(() => {
+    timerDisplay.classList.remove("timer-extension-flash");
+    timerBonus.classList.remove("timer-bonus-visible");
+    timerBonus.hidden = true;
+    timerBonusTimeout = 0;
+  }, 1200);
+}
+
+function clearTimerExtensionFeedback() {
+  if (timerBonusTimeout) {
+    window.clearTimeout(timerBonusTimeout);
+    timerBonusTimeout = 0;
+  }
+
+  timerDisplay.classList.remove("timer-extension-flash");
+  timerBonus.classList.remove("timer-bonus-visible");
+  timerBonus.hidden = true;
+  timerBonus.textContent = "";
 }
 
 function isCurrentLevelEqualized() {
@@ -206,18 +260,18 @@ function renderGameState() {
 
   if (currentState === GAME_STATES.start) {
     stateEyebrow.textContent = `LEVEL ${String(level.id).padStart(2, "0")} · ${level.type.toUpperCase()}`;
-    stateMessage.textContent = `${level.objective} ${getPlayerName(currentPlayerIndex)} starts; pass controls after each clean pass.`;
+    stateMessage.textContent = `${level.objective} ${getPlayerName(currentPlayerIndex)} starts; pass controls after each clean pass. You have ${formatTime(timeRemaining)}.`;
   } else if (currentState === GAME_STATES.levelComplete) {
     const nextLevel = LEVELS[currentLevelIndex + 1];
     stateEyebrow.textContent = `${getPlayerName(currentPlayerIndex).toUpperCase()} · CLEAN PASS ×${comboCount}`;
     stateMessage.textContent = nextLevel
-      ? `${getPlayerName(currentPlayerIndex)} secured the pass. Combo ×${comboCount}. Pass controls to ${getPlayerName((currentPlayerIndex + 1) % 2)} for ${nextLevel.name}.`
-      : `${getPlayerName(currentPlayerIndex)} secured the final pass. Combo ×${comboCount}. All targets are complete.`;
+      ? `${getPlayerName(currentPlayerIndex)} secured the pass. Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. Pass controls to ${getPlayerName((currentPlayerIndex + 1) % 2)} for ${nextLevel.name}.`
+      : `${getPlayerName(currentPlayerIndex)} secured the final pass. Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. All targets are complete.`;
     stateAction.textContent = nextLevel
       ? `Begin Level ${nextLevel.id}`
       : "Finish campaign";
   } else if (currentState === GAME_STATES.win) {
-    stateMessage.textContent = `Final combo ×${comboCount}. Score — Player 1: ${playerScores[0]}, Player 2: ${playerScores[1]}.`;
+    stateMessage.textContent = `Final combo ×${comboCount}. Score — Player 1: ${playerScores[0]}, Player 2: ${playerScores[1]}. Time remaining: ${formatTime(timeRemaining)}.`;
   }
 }
 
@@ -247,7 +301,10 @@ const gameManager = Object.freeze({
     comboCount = 0;
     playerScores = [0, 0];
     elapsedTime = 0;
+    timeRemaining = STARTING_TIME_SECONDS;
     resetUnitPressures();
+    clearTimerExtensionFeedback();
+    renderTimer();
     transitionTo(GAME_STATES.playing);
   },
   levelComplete() {
@@ -264,6 +321,7 @@ const gameManager = Object.freeze({
 
     comboCount += 1;
     playerScores[currentPlayerIndex] += 1;
+    showTimerExtension();
     transitionTo(GAME_STATES.levelComplete);
   },
   continueLevel() {
@@ -295,7 +353,10 @@ const gameManager = Object.freeze({
     comboCount = 0;
     playerScores = [0, 0];
     elapsedTime = 0;
+    timeRemaining = STARTING_TIME_SECONDS;
     resetUnitPressures();
+    clearTimerExtensionFeedback();
+    renderTimer();
     transitionTo(GAME_STATES.playing);
   },
   get activeUnit() {
@@ -312,6 +373,9 @@ const gameManager = Object.freeze({
   },
   get scores() {
     return [...playerScores];
+  },
+  get timeRemaining() {
+    return timeRemaining;
   },
   get level() {
     return getCurrentLevel();
@@ -425,6 +489,14 @@ function resizeCanvas() {
 
 function update(deltaTime) {
   elapsedTime += deltaTime;
+  if (currentState === GAME_STATES.playing) {
+    timeRemaining = Math.max(0, timeRemaining - deltaTime);
+    renderTimer();
+    if (timeRemaining === 0) {
+      gameManager.gameOver();
+      return;
+    }
+  }
   triggerCleanPassIfReady();
 }
 
