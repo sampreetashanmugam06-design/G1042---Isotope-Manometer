@@ -3,12 +3,56 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Isotope Manometer</title>
+  <meta name="theme-color" content="#080d16">
+  <meta name="description" content="Isotope Manometer — a cyclotron laboratory simulation.">
+  <title>Isotope Manometer | Cyclotron Lab</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="game-container">
-    <canvas id="gameCanvas" width="960" height="540"></canvas>
+  <main class="lab-shell">
+    <header class="lab-header">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">IM</span>
+        <div>
+          <p class="eyebrow">Cyclotron research facility</p>
+          <h1>Isotope <span>Manometer</span></h1>
+        </div>
+      </div>
+      <div class="lab-status" aria-label="Laboratory status">
+        <span class="status-indicator" aria-hidden="true"></span>
+        <span>CHAMBER ONLINE</span>
+      </div>
+    </header>
+
+    <section class="instrument-panel" aria-label="Cyclotron simulation">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Main containment chamber</p>
+          <h2>Particle field monitor</h2>
+        </div>
+        <span class="panel-readout">SECTOR <strong>01</strong></span>
+      </div>
+
+      <div class="canvas-frame">
+        <span class="frame-corner frame-corner--top-left" aria-hidden="true"></span>
+        <span class="frame-corner frame-corner--top-right" aria-hidden="true"></span>
+        <span class="frame-corner frame-corner--bottom-left" aria-hidden="true"></span>
+        <span class="frame-corner frame-corner--bottom-right" aria-hidden="true"></span>
+        <canvas id="gameCanvas" width="960" height="540" aria-label="Cyclotron laboratory simulation">
+          Your browser does not support the HTML canvas.
+        </canvas>
+      </div>
+
+      <footer class="panel-footer">
+        <span><span class="footer-dot" aria-hidden="true"></span> MAGNETIC CONTAINMENT STABLE</span>
+        <span class="footer-coordinate">LAT <strong>44.02</strong> &nbsp; LONG <strong>−73.21</strong></span>
+      </footer>
+    </section>
+
+    <div class="lab-footer">
+      <span>LABORATORY SYSTEMS <span class="separator">/</span> CYCLOTRON DIVISION</span>
+      <span>SECURE FACILITY <span class="separator">•</span> REV 02.14</span>
+    </div>
   </main>
 
   <script src="game.js"></script>
