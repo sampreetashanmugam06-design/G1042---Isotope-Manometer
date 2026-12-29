@@ -9,8 +9,12 @@ const MAX_PRESSURE = 1.5;
 const PRESSURE_STEP = 0.05;
 const STARTING_TIME_SECONDS = 60;
 const CLEAN_PASS_TIME_BONUS_SECONDS = 10;
+const TANK_BLOWOUT_THRESHOLD_MPA = 3;
+const TANK_PRESSURE_RISE_MPA_PER_SECOND = 0.02;
+const INITIAL_TANK_PRESSURES_MPA = Object.freeze([2.4, 1.8]);
 const INITIAL_UNIT_PRESSURES = Object.freeze([0.42, 0.28]);
 let unitPressures = [...INITIAL_UNIT_PRESSURES];
+let tankPressuresMpa = [...INITIAL_TANK_PRESSURES_MPA];
 const LEVELS = Object.freeze([
   Object.freeze({
     id: 1,
@@ -123,6 +127,8 @@ const playerOneScore = document.getElementById("playerOneScore");
 const playerTwoScore = document.getElementById("playerTwoScore");
 const timerDisplay = document.getElementById("timerDisplay");
 const timerBonus = document.getElementById("timerBonus");
+const tankStatusIndicator = document.getElementById("tankStatusIndicator");
+const tankStatusText = document.getElementById("tankStatusText");
 
 let previousFrameTime = 0;
 let elapsedTime = 0;
@@ -134,6 +140,7 @@ let activeUnitIndex = 0;
 let currentPlayerIndex = 0;
 let comboCount = 0;
 let playerScores = [0, 0];
+let blownTankIndex = null;
 
 function getCurrentLevel() {
   return LEVELS[currentLevelIndex];
@@ -141,6 +148,29 @@ function getCurrentLevel() {
 
 function getPlayerName(index) {
   return `Player ${index + 1}`;
+}
+
+function resetTankPressures() {
+  tankPressuresMpa = [...INITIAL_TANK_PRESSURES_MPA];
+  blownTankIndex = null;
+  renderTankStatus();
+}
+
+function renderTankStatus() {
+  const criticalTankIndex = tankPressuresMpa.findIndex(
+    (pressure) => pressure >= TANK_BLOWOUT_THRESHOLD_MPA * 0.85
+  );
+
+  if (blownTankIndex !== null) {
+    tankStatusText.textContent = `TANK ${blownTankIndex + 1} BLOWOUT`;
+    tankStatusIndicator.classList.add("status-indicator--alert");
+  } else if (criticalTankIndex !== -1) {
+    tankStatusText.textContent = `TANK ${criticalTankIndex + 1} CRITICAL`;
+    tankStatusIndicator.classList.add("status-indicator--alert");
+  } else {
+    tankStatusText.textContent = "CHAMBER ONLINE";
+    tankStatusIndicator.classList.remove("status-indicator--alert");
+  }
 }
 
 function formatTime(seconds) {
@@ -233,6 +263,7 @@ function transitionTo(nextState) {
 function renderGameState() {
   const level = getCurrentLevel();
   const isPlaying = currentState === GAME_STATES.playing;
+  renderTankStatus();
   gameOverlay.hidden = isPlaying;
   gameOverlay.setAttribute("aria-hidden", String(isPlaying));
 
@@ -272,6 +303,10 @@ function renderGameState() {
       : "Finish campaign";
   } else if (currentState === GAME_STATES.win) {
     stateMessage.textContent = `Final combo ×${comboCount}. Score — Player 1: ${playerScores[0]}, Player 2: ${playerScores[1]}. Time remaining: ${formatTime(timeRemaining)}.`;
+  } else if (currentState === GAME_STATES.gameOver && blownTankIndex !== null) {
+    stateEyebrow.textContent = "Pressure safety interlock";
+    stateTitle.textContent = "Tank blowout";
+    stateMessage.textContent = `Tank ${blownTankIndex + 1} exceeded the ${TANK_BLOWOUT_THRESHOLD_MPA.toFixed(1)} MPa safety limit. The run has ended.`;
   }
 }
 
@@ -303,6 +338,7 @@ const gameManager = Object.freeze({
     elapsedTime = 0;
     timeRemaining = STARTING_TIME_SECONDS;
     resetUnitPressures();
+    resetTankPressures();
     clearTimerExtensionFeedback();
     renderTimer();
     transitionTo(GAME_STATES.playing);
@@ -346,6 +382,24 @@ const gameManager = Object.freeze({
     comboCount = 0;
     transitionTo(GAME_STATES.gameOver);
   },
+  blowout(tankIndex) {
+    if (currentState !== GAME_STATES.playing) {
+      return;
+    }
+
+    if (
+      !Number.isInteger(tankIndex)
+      || tankIndex < 0
+      || tankIndex >= tankPressuresMpa.length
+      || tankPressuresMpa[tankIndex] < TANK_BLOWOUT_THRESHOLD_MPA
+    ) {
+      throw new Error("Tank blowout requires a valid tank at or above the safety limit");
+    }
+
+    blownTankIndex = tankIndex;
+    comboCount = 0;
+    transitionTo(GAME_STATES.gameOver);
+  },
   restart() {
     currentLevelIndex = 0;
     activeUnitIndex = 0;
@@ -355,6 +409,7 @@ const gameManager = Object.freeze({
     elapsedTime = 0;
     timeRemaining = STARTING_TIME_SECONDS;
     resetUnitPressures();
+    resetTankPressures();
     clearTimerExtensionFeedback();
     renderTimer();
     transitionTo(GAME_STATES.playing);
@@ -376,6 +431,9 @@ const gameManager = Object.freeze({
   },
   get timeRemaining() {
     return timeRemaining;
+  },
+  get tankPressures() {
+    return [...tankPressuresMpa];
   },
   get level() {
     return getCurrentLevel();
@@ -491,6 +549,21 @@ function update(deltaTime) {
   elapsedTime += deltaTime;
   if (currentState === GAME_STATES.playing) {
     timeRemaining = Math.max(0, timeRemaining - deltaTime);
+    tankPressuresMpa = tankPressuresMpa.map((pressure) => (
+      Math.min(
+        TANK_BLOWOUT_THRESHOLD_MPA,
+        pressure + TANK_PRESSURE_RISE_MPA_PER_SECOND * deltaTime
+      )
+    ));
+    renderTankStatus();
+    const blownTank = tankPressuresMpa.findIndex(
+      (pressure) => pressure >= TANK_BLOWOUT_THRESHOLD_MPA
+    );
+    if (blownTank !== -1) {
+      gameManager.blowout(blownTank);
+      return;
+    }
+
     renderTimer();
     if (timeRemaining === 0) {
       gameManager.gameOver();
@@ -546,17 +619,22 @@ function handleKeyUp(event) {
   }
 }
 
-function drawTank(x, y, label, pressure, accentColor) {
+function drawTank(x, y, label, pressureMpa, accentColor, tankIndex) {
   const width = 94;
   const height = 190;
   const centerX = x + width / 2;
-  const centerY = y + height / 2;
+  const pressureRatio = Math.min(pressureMpa / TANK_BLOWOUT_THRESHOLD_MPA, 1);
+  const isNearBlowout = pressureMpa >= TANK_BLOWOUT_THRESHOLD_MPA * 0.85;
+  const pressureColor = isNearBlowout ? "#ff667a" : accentColor;
+  const alarmPulse = 0.55 + Math.sin(elapsedTime * 10) * 0.45;
+  const needleAngle = Math.PI * 0.78 + pressureRatio * Math.PI * 1.44;
 
   context.save();
-  context.save();
-  context.shadowColor = accentColor;
-  context.shadowBlur = 14;
-  context.strokeStyle = `${accentColor}88`;
+  context.shadowColor = pressureColor;
+  context.shadowBlur = isNearBlowout ? 10 + alarmPulse * 12 : 14;
+  context.strokeStyle = isNearBlowout
+    ? `rgba(255, 102, 122, ${0.55 + alarmPulse * 0.35})`
+    : `${accentColor}88`;
   context.lineWidth = 2;
   context.beginPath();
   context.roundRect(x, y, width, height, 18);
@@ -596,13 +674,13 @@ function drawTank(x, y, label, pressure, accentColor) {
   context.beginPath();
   context.arc(centerX, gaugeY, 18, Math.PI * 0.9, Math.PI * 2.1);
   context.stroke();
-  context.strokeStyle = accentColor;
+  context.strokeStyle = pressureColor;
   context.lineWidth = 2;
   context.beginPath();
   context.moveTo(centerX, gaugeY);
-  context.lineTo(centerX + 10, gaugeY - 9);
+  context.lineTo(centerX + Math.cos(needleAngle) * 13, gaugeY + Math.sin(needleAngle) * 13);
   context.stroke();
-  context.fillStyle = accentColor;
+  context.fillStyle = pressureColor;
   context.beginPath();
   context.arc(centerX, gaugeY, 2.5, 0, Math.PI * 2);
   context.fill();
@@ -611,15 +689,27 @@ function drawTank(x, y, label, pressure, accentColor) {
   context.font = "600 9px Segoe UI, sans-serif";
   context.textAlign = "center";
   context.fillText(label, centerX, y + 104);
-  context.fillStyle = "#d7e5ed";
-  context.font = "600 13px Segoe UI, sans-serif";
-  context.fillText(pressure, centerX, y + 124);
-  context.fillStyle = accentColor;
-  context.fillRect(centerX - 18, y + 143, 36, 2);
+  context.fillStyle = isNearBlowout ? pressureColor : "#d7e5ed";
+  context.font = "600 12px Segoe UI, sans-serif";
+  context.fillText(`${pressureMpa.toFixed(2)} MPa`, centerX, y + 124);
   context.fillStyle = "rgba(85, 217, 232, 0.14)";
-  context.fillRect(centerX - 18, y + 151, 36, 5);
-  context.fillStyle = accentColor;
-  context.fillRect(centerX - 18, y + 151, label === "TANK 01" ? 25 : 18, 5);
+  context.fillRect(centerX - 18, y + 143, 36, 7);
+  context.fillStyle = pressureColor;
+  context.fillRect(centerX - 18, y + 143, 36 * pressureRatio, 7);
+  context.fillStyle = "rgba(145, 170, 185, 0.7)";
+  context.font = "600 6px Segoe UI, sans-serif";
+  context.fillText(
+    isNearBlowout ? "OVERPRESSURE" : `MAX ${TANK_BLOWOUT_THRESHOLD_MPA.toFixed(1)} MPa`,
+    centerX,
+    y + 163
+  );
+
+  if (isNearBlowout && blownTankIndex === tankIndex) {
+    context.fillStyle = `rgba(255, 102, 122, ${alarmPulse})`;
+    context.beginPath();
+    context.arc(x + width - 12, y + 13, 3, 0, Math.PI * 2);
+    context.fill();
+  }
   context.restore();
 }
 
@@ -786,8 +876,8 @@ function drawCyclotron() {
 
   drawPipe(190, 340, centerY + 55, "#55d9e8");
   drawPipe(620, 770, centerY + 55, "#e6b86b");
-  drawTank(96, 175, "TANK 01", "2.4 MPa", "#55d9e8");
-  drawTank(770, 175, "TANK 02", "1.8 MPa", "#e6b86b");
+  drawTank(96, 175, "TANK 01", tankPressuresMpa[0], "#55d9e8", 0);
+  drawTank(770, 175, "TANK 02", tankPressuresMpa[1], "#e6b86b", 1);
   drawManometer(
     214,
     151,
