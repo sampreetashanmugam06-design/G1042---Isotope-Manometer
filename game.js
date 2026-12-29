@@ -14,7 +14,8 @@ const LEVELS = Object.freeze([
     id: 1,
     name: "Tutorial: Single Target",
     type: "Tutorial",
-    objective: "Identify and stabilize one isotope target.",
+    objective: "Equalize the target pressure within ±0.05 kPa for a clean pass.",
+    equalizeThreshold: 0.05,
     targets: Object.freeze([
       Object.freeze({
         id: "target-a",
@@ -27,7 +28,8 @@ const LEVELS = Object.freeze([
     id: 2,
     name: "Dual-Target Calibration",
     type: "Dual-target",
-    objective: "Identify and stabilize both isotope targets.",
+    objective: "Equalize both target pressures within ±0.05 kPa for a clean pass.",
+    equalizeThreshold: 0.05,
     targets: Object.freeze([
       Object.freeze({
         id: "target-a",
@@ -64,8 +66,8 @@ const STATE_PRESENTATION = Object.freeze({
     action: "Start simulation",
   },
   levelcomplete: {
-    eyebrow: "Sector secured",
-    title: "Level complete",
+    eyebrow: "Threshold achieved",
+    title: "Clean pass!",
     message: "",
     action: "",
   },
@@ -124,12 +126,20 @@ function getCurrentLevel() {
   return LEVELS[currentLevelIndex];
 }
 
+function isCurrentLevelEqualized() {
+  const { equalizeThreshold, targets } = getCurrentLevel();
+  return targets.every((_, index) => (
+    Math.abs(unitPressures[index]) <= equalizeThreshold
+  ));
+}
+
 function adjustUnitPressure(unitIndex, direction) {
   const nextPressure = unitPressures[unitIndex] + direction * PRESSURE_STEP;
   unitPressures[unitIndex] = Math.max(
     MIN_PRESSURE,
     Math.min(MAX_PRESSURE, Math.round(nextPressure * 100) / 100)
   );
+  triggerCleanPassIfReady();
 }
 
 function adjustActivePressure(direction) {
@@ -138,6 +148,12 @@ function adjustActivePressure(direction) {
 
 function resetUnitPressures() {
   unitPressures = [...INITIAL_UNIT_PRESSURES];
+}
+
+function triggerCleanPassIfReady() {
+  if (currentState === GAME_STATES.playing && isCurrentLevelEqualized()) {
+    gameManager.cleanPass();
+  }
 }
 
 function transitionTo(nextState) {
@@ -178,13 +194,13 @@ function renderGameState() {
     stateMessage.textContent = level.objective;
   } else if (currentState === GAME_STATES.levelComplete) {
     const nextLevel = LEVELS[currentLevelIndex + 1];
-    stateEyebrow.textContent = `LEVEL ${String(level.id).padStart(2, "0")} COMPLETE`;
+    stateEyebrow.textContent = `LEVEL ${String(level.id).padStart(2, "0")} · CLEAN PASS`;
     stateMessage.textContent = nextLevel
-      ? `${level.name} secured. Next: ${nextLevel.name}.`
-      : `${level.name} secured. All targets are complete.`;
+      ? `${level.name} equalized within ±${level.equalizeThreshold.toFixed(2)} kPa. Next: ${nextLevel.name}.`
+      : `${level.name} equalized within ±${level.equalizeThreshold.toFixed(2)} kPa. All targets are complete.`;
     stateAction.textContent = nextLevel
       ? `Begin Level ${nextLevel.id}`
-      : "Complete campaign";
+      : "Finish campaign";
   }
 }
 
@@ -215,6 +231,17 @@ const gameManager = Object.freeze({
     transitionTo(GAME_STATES.playing);
   },
   levelComplete() {
+    gameManager.cleanPass();
+  },
+  cleanPass() {
+    if (currentState !== GAME_STATES.playing) {
+      throw new Error(`Cannot trigger a clean pass from game state: ${currentState}`);
+    }
+
+    if (!isCurrentLevelEqualized()) {
+      throw new Error("Cannot trigger a clean pass before all target pressures are equalized");
+    }
+
     transitionTo(GAME_STATES.levelComplete);
   },
   continueLevel() {
@@ -274,7 +301,7 @@ function updatePointerPosition(event) {
     Math.min(GAME_HEIGHT, ((event.clientY - rect.top) / rect.height) * GAME_HEIGHT)
   );
   canvas.style.cursor = currentState === GAME_STATES.playing
-    && getTargetIndexAtPointer() !== -1
+    && (getTargetIndexAtPointer() !== -1 || getPressureValveAtPointer() !== null)
     ? "pointer"
     : "";
 }
@@ -362,9 +389,7 @@ function resizeCanvas() {
 
 function update(deltaTime) {
   elapsedTime += deltaTime;
-  if (currentState !== GAME_STATES.playing) {
-    return;
-  }
+  triggerCleanPassIfReady();
 }
 
 function handleKeyDown(event) {
@@ -528,7 +553,7 @@ function drawPipe(startX, endX, y, accentColor) {
   context.restore();
 }
 
-function drawManometer(x, y, label, color, phase, pressure) {
+function drawManometer(x, y, label, color, phase, pressure, equalizeThreshold) {
   const leftX = x + 21;
   const rightX = x + 66;
   const topY = y + 43;
@@ -557,7 +582,7 @@ function drawManometer(x, y, label, color, phase, pressure) {
   context.textAlign = "center";
   context.fillText(label, x + 44, y + 14);
 
-  context.fillStyle = color;
+  context.fillStyle = pressure <= equalizeThreshold ? "#71e0b4" : color;
   context.font = "600 8px Segoe UI, sans-serif";
   context.fillText(`${pressure.toFixed(2)} kPa`, x + 44, y + 29);
 
@@ -655,8 +680,24 @@ function drawCyclotron() {
   drawPipe(620, 770, centerY + 55, "#e6b86b");
   drawTank(96, 175, "TANK 01", "2.4 MPa", "#55d9e8");
   drawTank(770, 175, "TANK 02", "1.8 MPa", "#e6b86b");
-  drawManometer(214, 151, "U-TUBE A", "#62dbe5", 0, unitPressures[0]);
-  drawManometer(658, 151, "U-TUBE B", "#edc274", 1.4, unitPressures[1]);
+  drawManometer(
+    214,
+    151,
+    "U-TUBE A",
+    "#62dbe5",
+    0,
+    unitPressures[0],
+    getCurrentLevel().equalizeThreshold
+  );
+  drawManometer(
+    658,
+    151,
+    "U-TUBE B",
+    "#edc274",
+    1.4,
+    unitPressures[1],
+    getCurrentLevel().equalizeThreshold
+  );
 
   context.save();
   context.translate(centerX, centerY);
@@ -757,6 +798,12 @@ function drawCyclotron() {
   context.fillStyle = "rgba(107, 142, 158, 0.65)";
   context.font = "8px Segoe UI, sans-serif";
   context.fillText("MAGNETIC FIELD: ACTIVE", centerX, GAME_HEIGHT - 35);
+  context.fillStyle = "rgba(107, 142, 158, 0.65)";
+  context.fillText(
+    `CLEAN-PASS BAND: ±${getCurrentLevel().equalizeThreshold.toFixed(2)} kPa`,
+    centerX,
+    GAME_HEIGHT - 49
+  );
 }
 
 function render() {
