@@ -133,6 +133,13 @@ h1 span {
   margin-bottom: 5px;
 }
 
+.level-objective {
+  margin: 6px 0 0;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.4;
+}
+
 h2 {
   margin-bottom: 0;
   color: #d8e4ed;
@@ -145,6 +152,9 @@ h2 {
   color: var(--color-muted);
   font-size: 9px;
   letter-spacing: 0.14em;
+  line-height: 1.8;
+  text-align: right;
+  white-space: nowrap;
 }
 
 .panel-readout strong {

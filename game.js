@@ -4,6 +4,39 @@ const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
+const LEVELS = Object.freeze([
+  Object.freeze({
+    id: 1,
+    name: "Tutorial: Single Target",
+    type: "Tutorial",
+    objective: "Identify and stabilize one isotope target.",
+    targets: Object.freeze([
+      Object.freeze({
+        id: "target-a",
+        label: "Target A",
+        position: Object.freeze({ x: 480, y: 270 }),
+      }),
+    ]),
+  }),
+  Object.freeze({
+    id: 2,
+    name: "Dual-Target Calibration",
+    type: "Dual-target",
+    objective: "Identify and stabilize both isotope targets.",
+    targets: Object.freeze([
+      Object.freeze({
+        id: "target-a",
+        label: "Target A",
+        position: Object.freeze({ x: 340, y: 270 }),
+      }),
+      Object.freeze({
+        id: "target-b",
+        label: "Target B",
+        position: Object.freeze({ x: 620, y: 270 }),
+      }),
+    ]),
+  }),
+]);
 const GAME_STATES = Object.freeze({
   start: "start",
   playing: "playing",
@@ -20,16 +53,16 @@ const STATE_TRANSITIONS = Object.freeze({
 });
 const STATE_PRESENTATION = Object.freeze({
   start: {
-    eyebrow: "Simulation ready",
+    eyebrow: "",
     title: "Initialize chamber",
-    message: "Press Space or select below to begin.",
+    message: "",
     action: "Start simulation",
   },
   levelcomplete: {
     eyebrow: "Sector secured",
     title: "Level complete",
-    message: "The chamber is stable. Continue when you are ready.",
-    action: "Continue simulation",
+    message: "",
+    action: "",
   },
   win: {
     eyebrow: "Mission complete",
@@ -69,10 +102,20 @@ const stateEyebrow = document.getElementById("stateEyebrow");
 const stateTitle = document.getElementById("stateTitle");
 const stateMessage = document.getElementById("stateMessage");
 const stateAction = document.getElementById("stateAction");
+const levelLabel = document.getElementById("levelLabel");
+const levelTitle = document.getElementById("levelTitle");
+const levelObjective = document.getElementById("levelObjective");
+const levelNumber = document.getElementById("levelNumber");
+const targetCount = document.getElementById("targetCount");
 
 let previousFrameTime = 0;
 let elapsedTime = 0;
 let currentState = GAME_STATES.start;
+let currentLevelIndex = 0;
+
+function getCurrentLevel() {
+  return LEVELS[currentLevelIndex];
+}
 
 function transitionTo(nextState) {
   if (!STATE_TRANSITIONS[currentState].includes(nextState)) {
@@ -84,9 +127,16 @@ function transitionTo(nextState) {
 }
 
 function renderGameState() {
+  const level = getCurrentLevel();
   const isPlaying = currentState === GAME_STATES.playing;
   gameOverlay.hidden = isPlaying;
   gameOverlay.setAttribute("aria-hidden", String(isPlaying));
+
+  levelLabel.textContent = `LEVEL ${String(level.id).padStart(2, "0")} / ${String(LEVELS.length).padStart(2, "0")} · ${level.type.toUpperCase()}`;
+  levelTitle.textContent = level.name;
+  levelObjective.textContent = level.objective;
+  levelNumber.textContent = String(level.id).padStart(2, "0");
+  targetCount.textContent = String(level.targets.length).padStart(2, "0");
 
   if (isPlaying) {
     return;
@@ -97,6 +147,20 @@ function renderGameState() {
   stateTitle.textContent = presentation.title;
   stateMessage.textContent = presentation.message;
   stateAction.textContent = presentation.action;
+
+  if (currentState === GAME_STATES.start) {
+    stateEyebrow.textContent = `LEVEL ${String(level.id).padStart(2, "0")} · ${level.type.toUpperCase()}`;
+    stateMessage.textContent = level.objective;
+  } else if (currentState === GAME_STATES.levelComplete) {
+    const nextLevel = LEVELS[currentLevelIndex + 1];
+    stateEyebrow.textContent = `LEVEL ${String(level.id).padStart(2, "0")} COMPLETE`;
+    stateMessage.textContent = nextLevel
+      ? `${level.name} secured. Next: ${nextLevel.name}.`
+      : `${level.name} secured. All targets are complete.`;
+    stateAction.textContent = nextLevel
+      ? `Begin Level ${nextLevel.id}`
+      : "Complete campaign";
+  }
 }
 
 function activateCurrentState() {
@@ -119,6 +183,7 @@ const gameManager = Object.freeze({
     return currentState;
   },
   start() {
+    currentLevelIndex = 0;
     elapsedTime = 0;
     transitionTo(GAME_STATES.playing);
   },
@@ -126,6 +191,16 @@ const gameManager = Object.freeze({
     transitionTo(GAME_STATES.levelComplete);
   },
   continueLevel() {
+    if (currentState !== GAME_STATES.levelComplete) {
+      throw new Error(`Cannot continue from game state: ${currentState}`);
+    }
+
+    if (currentLevelIndex === LEVELS.length - 1) {
+      transitionTo(GAME_STATES.win);
+      return;
+    }
+
+    currentLevelIndex += 1;
     transitionTo(GAME_STATES.playing);
   },
   win() {
@@ -135,8 +210,15 @@ const gameManager = Object.freeze({
     transitionTo(GAME_STATES.gameOver);
   },
   restart() {
+    currentLevelIndex = 0;
     elapsedTime = 0;
     transitionTo(GAME_STATES.playing);
+  },
+  get level() {
+    return getCurrentLevel();
+  },
+  get levels() {
+    return LEVELS;
   },
 });
 window.gameManager = gameManager;
