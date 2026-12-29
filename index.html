@@ -27,12 +27,12 @@
     <section class="instrument-panel" aria-label="Cyclotron simulation">
       <div class="panel-heading">
         <div>
-          <p class="eyebrow" id="levelLabel">LEVEL 01 / 02 · TUTORIAL</p>
+          <p class="eyebrow" id="levelLabel">LEVEL 01 / 02 · TUTORIAL ROOM</p>
           <h2 id="levelTitle">Tutorial Room: Single Target</h2>
-          <p class="level-objective" id="levelObjective">Equalize the target within ±0.05 kPa. Trail contact briefly blocks its pressure route.</p>
+          <p class="level-objective" id="levelObjective">Lower the target pressure into the ±0.05 kPa clean-pass band.</p>
         </div>
         <span class="panel-readout">
-          TIME <strong id="timerDisplay">01:00</strong><span class="timer-bonus" id="timerBonus" aria-live="polite" hidden></span><br>
+          TIME <strong id="timerDisplay">TRAINING</strong><span class="timer-bonus" id="timerBonus" aria-live="polite" hidden></span><br>
           LEVEL <strong id="levelNumber">01</strong> / <strong>02</strong><br>
           TARGETS <strong id="targetCount">01</strong><br>
           ACTIVE <strong id="activeUnitLabel" aria-live="polite">Target A</strong><br>
@@ -62,7 +62,7 @@
 
       <footer class="panel-footer">
         <span><span class="footer-dot" aria-hidden="true"></span> MAGNETIC CONTAINMENT STABLE</span>
-        <span class="control-hint">SELECT <kbd>←</kbd>/<kbd>→</kbd> · PRESSURE <kbd>↑</kbd>/<kbd>↓</kbd> · CLICK VALVES</span>
+        <span class="control-hint" id="controlHint">Use ↓ or the cyan − valve to lower pressure.</span>
         <span class="footer-coordinate">LAT <strong>44.02</strong> &nbsp; LONG <strong>−73.21</strong></span>
       </footer>
     </section>

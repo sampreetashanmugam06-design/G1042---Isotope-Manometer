@@ -7,7 +7,6 @@ const GAME_HEIGHT = 540;
 const MIN_PRESSURE = 0;
 const MAX_PRESSURE = 1.5;
 const PRESSURE_STEP = 0.05;
-const STARTING_TIME_SECONDS = 60;
 const CLEAN_PASS_TIME_BONUS_SECONDS = 10;
 const TANK_BLOWOUT_THRESHOLD_MPA = 3;
 const TANK_PRESSURE_RISE_MPA_PER_SECOND = 0.02;
@@ -29,8 +28,9 @@ const LEVELS = Object.freeze([
     name: "Tutorial Room: Single Target",
     type: "Tutorial",
     roomLabel: "TUTORIAL ROOM",
-    objective: "Equalize the target within ±0.05 kPa. Trail contact briefly blocks its pressure route.",
+    objective: "Lower the target pressure into the ±0.05 kPa clean-pass band.",
     equalizeThreshold: 0.05,
+    trailCollisionEnabled: false,
     targets: Object.freeze([
       Object.freeze({
         id: "target-a",
@@ -47,6 +47,7 @@ const LEVELS = Object.freeze([
     timeLimitSeconds: 30,
     objective: "Equalize both lane targets within ±0.05 kPa before time expires. Trail contact briefly blocks the affected route.",
     equalizeThreshold: 0.05,
+    trailCollisionEnabled: true,
     targets: Object.freeze([
       Object.freeze({
         id: "target-a",
@@ -142,10 +143,11 @@ const timerDisplay = document.getElementById("timerDisplay");
 const timerBonus = document.getElementById("timerBonus");
 const tankStatusIndicator = document.getElementById("tankStatusIndicator");
 const tankStatusText = document.getElementById("tankStatusText");
+const controlHint = document.getElementById("controlHint");
 
 let previousFrameTime = 0;
 let elapsedTime = 0;
-let timeRemaining = STARTING_TIME_SECONDS;
+let timeRemaining = 0;
 let timerBonusTimeout = 0;
 let currentState = GAME_STATES.start;
 let currentLevelIndex = 0;
@@ -163,8 +165,15 @@ function getPlayerName(index) {
   return `Player ${index + 1}`;
 }
 
+function hasActiveCountdown() {
+  return getCurrentLevel().timeLimitSeconds !== undefined;
+}
+
 function isUnitBlocked(unitIndex) {
-  if (currentState !== GAME_STATES.playing) {
+  if (
+    currentState !== GAME_STATES.playing
+    || !getCurrentLevel().trailCollisionEnabled
+  ) {
     return false;
   }
 
@@ -218,6 +227,11 @@ function formatTime(seconds) {
 }
 
 function renderTimer() {
+  if (!hasActiveCountdown()) {
+    timerDisplay.textContent = "TRAINING";
+    return;
+  }
+
   const formattedTime = formatTime(timeRemaining);
   if (timerDisplay.textContent !== formattedTime) {
     timerDisplay.textContent = formattedTime;
@@ -225,6 +239,10 @@ function renderTimer() {
 }
 
 function showTimerExtension() {
+  if (!hasActiveCountdown()) {
+    return;
+  }
+
   timeRemaining += CLEAN_PASS_TIME_BONUS_SECONDS;
   renderTimer();
   timerBonus.textContent = `+${CLEAN_PASS_TIME_BONUS_SECONDS}s`;
@@ -305,6 +323,7 @@ function renderGameState() {
   const level = getCurrentLevel();
   const isPlaying = currentState === GAME_STATES.playing;
   renderTankStatus();
+  renderTimer();
   gameOverlay.hidden = isPlaying;
   gameOverlay.setAttribute("aria-hidden", String(isPlaying));
 
@@ -319,6 +338,9 @@ function renderGameState() {
   comboLabel.textContent = `×${comboCount}`;
   playerOneScore.textContent = String(playerScores[0]);
   playerTwoScore.textContent = String(playerScores[1]);
+  controlHint.textContent = level.id === 1
+    ? "Use ↓ or the cyan − valve to lower pressure."
+    : "SELECT ←/→ · PRESSURE ↑/↓ · CLICK VALVES";
 
   if (isPlaying) {
     return;
@@ -331,19 +353,21 @@ function renderGameState() {
   stateAction.textContent = presentation.action;
 
   if (currentState === GAME_STATES.start) {
-    stateEyebrow.textContent = `LEVEL ${String(level.id).padStart(2, "0")} · ${level.type.toUpperCase()}`;
-    stateMessage.textContent = `${level.objective} ${getPlayerName(currentPlayerIndex)} starts; pass controls after each clean pass. You have ${formatTime(timeRemaining)}.`;
+    stateEyebrow.textContent = `${String(level.id).padStart(2, "0")} · ${level.roomLabel}`;
+    stateMessage.textContent = `${level.objective} ${getPlayerName(currentPlayerIndex)} starts.`;
   } else if (currentState === GAME_STATES.levelComplete) {
     const nextLevel = LEVELS[currentLevelIndex + 1];
     stateEyebrow.textContent = `${getPlayerName(currentPlayerIndex).toUpperCase()} · CLEAN PASS ×${comboCount}`;
     stateMessage.textContent = nextLevel
-      ? `${getPlayerName(currentPlayerIndex)} secured the pass. Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. Pass controls to ${getPlayerName((currentPlayerIndex + 1) % 2)} for ${nextLevel.name}.`
-      : `${getPlayerName(currentPlayerIndex)} secured the final pass. Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. All targets are complete.`;
+      ? `${getPlayerName(currentPlayerIndex)} secured the pass. ${hasActiveCountdown() ? `Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. ` : ""}Pass controls to ${getPlayerName((currentPlayerIndex + 1) % 2)} for ${nextLevel.name}.`
+      : `${getPlayerName(currentPlayerIndex)} secured the final pass. ${hasActiveCountdown() ? `Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. ` : ""}All targets are complete.`;
     stateAction.textContent = nextLevel
       ? `Begin Level ${nextLevel.id}`
       : "Finish campaign";
   } else if (currentState === GAME_STATES.win) {
-    stateMessage.textContent = `Final combo ×${comboCount}. Score — Player 1: ${playerScores[0]}, Player 2: ${playerScores[1]}. Time remaining: ${formatTime(timeRemaining)}.`;
+    stateMessage.textContent = hasActiveCountdown()
+      ? `Final combo ×${comboCount}. Score — Player 1: ${playerScores[0]}, Player 2: ${playerScores[1]}. Time remaining: ${formatTime(timeRemaining)}.`
+      : `Final combo ×${comboCount}. Score — Player 1: ${playerScores[0]}, Player 2: ${playerScores[1]}.`;
   } else if (currentState === GAME_STATES.gameOver && blownTankIndex !== null) {
     stateEyebrow.textContent = "Pressure safety interlock";
     stateTitle.textContent = "Tank blowout";
@@ -377,7 +401,7 @@ const gameManager = Object.freeze({
     comboCount = 0;
     playerScores = [0, 0];
     elapsedTime = 0;
-    timeRemaining = STARTING_TIME_SECONDS;
+    timeRemaining = getCurrentLevel().timeLimitSeconds ?? 0;
     resetUnitPressures();
     resetTankPressures();
     clearTimerExtensionFeedback();
@@ -416,7 +440,7 @@ const gameManager = Object.freeze({
     currentPlayerIndex = (currentPlayerIndex + 1) % playerScores.length;
     const levelTimeLimit = getCurrentLevel().timeLimitSeconds;
     if (levelTimeLimit !== undefined) {
-      timeRemaining = Math.min(timeRemaining, levelTimeLimit);
+      timeRemaining = levelTimeLimit;
       renderTimer();
     }
     transitionTo(GAME_STATES.playing);
@@ -453,7 +477,7 @@ const gameManager = Object.freeze({
     comboCount = 0;
     playerScores = [0, 0];
     elapsedTime = 0;
-    timeRemaining = STARTING_TIME_SECONDS;
+    timeRemaining = getCurrentLevel().timeLimitSeconds ?? 0;
     resetUnitPressures();
     resetTankPressures();
     clearTimerExtensionFeedback();
@@ -606,7 +630,7 @@ function update(deltaTime) {
   elapsedTime += deltaTime;
   updateParticleHazard(deltaTime);
   renderActiveUnitStatus();
-  if (currentState === GAME_STATES.playing) {
+  if (currentState === GAME_STATES.playing && hasActiveCountdown()) {
     timeRemaining = Math.max(0, timeRemaining - deltaTime);
     tankPressuresMpa = tankPressuresMpa.map((pressure) => (
       Math.min(
@@ -1051,7 +1075,7 @@ function drawCyclotron() {
   for (const [index, target] of getCurrentLevel().targets.entries()) {
     const { x, y } = target.position;
     const isBlocked = isUnitBlocked(index);
-    const color = isBlocked ? "#ff667a" : target.color || (index === 0 ? "#65e0e8" : "#f0c578");
+    const color = isBlocked ? "#ff667a" : index === 0 ? "#65e0e8" : "#f0c578";
     context.save();
     context.shadowColor = color;
     context.shadowBlur = 15 + pulse * 5;
