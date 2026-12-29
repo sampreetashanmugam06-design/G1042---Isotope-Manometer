@@ -602,6 +602,7 @@ h2 {
   width: 100%;
   height: auto;
   aspect-ratio: 16 / 9;
+  touch-action: manipulation;
   background:
     radial-gradient(ellipse at 50% 50%, rgba(31, 95, 111, 0.12), transparent 55%),
     #09131e;

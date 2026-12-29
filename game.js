@@ -16,6 +16,9 @@ const HAZARD_ANGULAR_SPEED = 0.9;
 const HAZARD_PARTICLE_INTERVAL = 0.045;
 const HAZARD_PARTICLE_LIFETIME = 1.1;
 const HAZARD_COLLISION_RADIUS = 18;
+const HAZARD_START_ANGLE = Math.PI / 2;
+const KEY_REPEAT_DELAY_SECONDS = 0.32;
+const KEY_REPEAT_INTERVAL_SECONDS = 0.11;
 const INITIAL_UNIT_PRESSURES = Object.freeze([0.42, 0.28]);
 let unitPressures = [...INITIAL_UNIT_PRESSURES];
 let tankPressuresMpa = [...INITIAL_TANK_PRESSURES_MPA];
@@ -115,7 +118,8 @@ const KEY_BINDINGS = new Map([
   ["d", "right"],
 ]);
 const input = {
-  keysDown: new Set(),
+  keysDown: new Map(),
+  keyRepeatTimers: new Map(),
   pointer: {
     x: 0,
     y: 0,
@@ -169,6 +173,12 @@ function getPlayerName(index) {
   return `Player ${index + 1}`;
 }
 
+function clearHeldInput() {
+  input.keysDown.clear();
+  input.keyRepeatTimers.clear();
+  input.pointer.isDown = false;
+}
+
 function hasActiveCountdown() {
   return getCurrentLevel().timeLimitSeconds !== undefined;
 }
@@ -204,6 +214,12 @@ function resetTankPressures() {
   tankPressuresMpa = [...INITIAL_TANK_PRESSURES_MPA];
   blownTankIndex = null;
   renderTankStatus();
+}
+
+function resetHazard() {
+  hazardParticles.length = 0;
+  hazardAngle = HAZARD_START_ANGLE;
+  hazardSpawnAccumulator = 0;
 }
 
 function renderTankStatus() {
@@ -310,6 +326,19 @@ function isCurrentLevelEqualized() {
 }
 
 function adjustUnitPressure(unitIndex, direction) {
+  if (currentState !== GAME_STATES.playing) {
+    return;
+  }
+  if (
+    !Number.isInteger(unitIndex)
+    || unitIndex < 0
+    || unitIndex >= getCurrentLevel().targets.length
+  ) {
+    throw new RangeError(`Invalid pressure target index: ${unitIndex}`);
+  }
+  if (direction !== -1 && direction !== 1) {
+    throw new RangeError(`Invalid pressure adjustment direction: ${direction}`);
+  }
   if (isUnitBlocked(unitIndex)) {
     return;
   }
@@ -324,6 +353,46 @@ function adjustUnitPressure(unitIndex, direction) {
 
 function adjustActivePressure(direction) {
   adjustUnitPressure(activeUnitIndex, direction);
+}
+
+function applyKeyboardAction(action) {
+  switch (action) {
+    case "left":
+      changeActiveUnit(-1);
+      break;
+    case "right":
+      changeActiveUnit(1);
+      break;
+    case "up":
+      adjustActivePressure(1);
+      break;
+    case "down":
+      adjustActivePressure(-1);
+      break;
+  }
+}
+
+function processHeldInput(deltaTime) {
+  const repeatedActions = new Set();
+  for (const [keyId, action] of input.keysDown) {
+    const timeUntilRepeat = input.keyRepeatTimers.get(keyId);
+    if (timeUntilRepeat === undefined) {
+      continue;
+    }
+    if (timeUntilRepeat > deltaTime) {
+      input.keyRepeatTimers.set(keyId, timeUntilRepeat - deltaTime);
+      continue;
+    }
+
+    if (!repeatedActions.has(action)) {
+      applyKeyboardAction(action);
+      repeatedActions.add(action);
+    }
+    if (currentState !== GAME_STATES.playing) {
+      return;
+    }
+    input.keyRepeatTimers.set(keyId, KEY_REPEAT_INTERVAL_SECONDS);
+  }
 }
 
 function resetUnitPressures() {
@@ -341,6 +410,9 @@ function transitionTo(nextState) {
     throw new Error(`Invalid game state transition: ${currentState} -> ${nextState}`);
   }
 
+  if (nextState !== GAME_STATES.playing) {
+    clearHeldInput();
+  }
   currentState = nextState;
   renderGameState();
 }
@@ -370,8 +442,8 @@ function renderGameState() {
   playerOneScore.textContent = String(playerScores[0]);
   playerTwoScore.textContent = String(playerScores[1]);
   controlHint.textContent = level.id === 1
-    ? "Use ↓ or the cyan − valve to lower pressure."
-    : "SELECT ←/→ · PRESSURE ↑/↓ · CLICK VALVES";
+    ? "HOLD ↓/S OR CYAN − VALVE · R RESTART"
+    : "SELECT ←/→ OR A/D · HOLD ↑/↓ OR W/S · CLICK VALVES · R RESTART";
 
   if (isPlaying) {
     return;
@@ -433,13 +505,10 @@ function resetRun() {
   elapsedTime = 0;
   timeRemaining = getCurrentLevel().timeLimitSeconds ?? 0;
   resetUnitPressures();
-  hazardParticles.length = 0;
-  hazardAngle = 0;
-  hazardSpawnAccumulator = 0;
-  input.keysDown.clear();
+  resetHazard();
+  clearHeldInput();
   input.pointer.x = 0;
   input.pointer.y = 0;
-  input.pointer.isDown = false;
   input.pointer.lastClick = null;
   resetTankPressures();
   clearTimerExtensionFeedback();
@@ -489,6 +558,7 @@ const gameManager = Object.freeze({
     currentLevelIndex += 1;
     activeUnitIndex = 0;
     currentPlayerIndex = (currentPlayerIndex + 1) % playerScores.length;
+    resetHazard();
     const levelTimeLimit = getCurrentLevel().timeLimitSeconds;
     if (levelTimeLimit !== undefined) {
       timeRemaining = levelTimeLimit;
@@ -573,13 +643,13 @@ function updatePointerPosition(event) {
     0,
     Math.min(GAME_HEIGHT, ((event.clientY - rect.top) / rect.height) * GAME_HEIGHT)
   );
-  canvas.style.cursor = currentState === GAME_STATES.playing
+  const isPlaying = currentState === GAME_STATES.playing;
+  const targetIndex = isPlaying ? getTargetIndexAtPointer() : -1;
+  const valve = isPlaying ? getPressureValveAtPointer() : null;
+  canvas.style.cursor = isPlaying
     && (
-      getTargetIndexAtPointer() !== -1
-      || (
-        getPressureValveAtPointer() !== null
-        && !isUnitBlocked(getPressureValveAtPointer().unitIndex)
-      )
+      targetIndex !== -1
+      || (valve !== null && !isUnitBlocked(valve.unitIndex))
     )
     ? "pointer"
     : "";
@@ -667,11 +737,20 @@ function resizeCanvas() {
 }
 
 function update(deltaTime) {
+  if (currentState !== GAME_STATES.playing) {
+    return;
+  }
+
   elapsedTime += deltaTime;
   updateParticleHazard(deltaTime);
+  processHeldInput(deltaTime);
+  if (currentState !== GAME_STATES.playing) {
+    return;
+  }
+
   renderActiveUnitStatus();
   renderStabilityMeter();
-  if (currentState === GAME_STATES.playing && hasActiveCountdown()) {
+  if (hasActiveCountdown()) {
     timeRemaining = Math.max(0, timeRemaining - deltaTime);
     tankPressuresMpa = tankPressuresMpa.map((pressure) => (
       Math.min(
@@ -740,42 +819,32 @@ function handleKeyDown(event) {
     return;
   }
 
+  if (action === "space") {
+    if (event.target instanceof HTMLButtonElement) {
+      return;
+    }
+    event.preventDefault();
+    if (!event.repeat) {
+      activateCurrentState();
+    }
+    return;
+  }
+
   event.preventDefault();
-  if (
-    currentState === GAME_STATES.playing
-    && (event.code === "ArrowLeft" || event.code === "ArrowRight")
-  ) {
-    if (!event.repeat) {
-      changeActiveUnit(event.code === "ArrowRight" ? 1 : -1);
-    }
-    input.keysDown.add(action);
+  if (currentState !== GAME_STATES.playing || event.repeat) {
     return;
   }
 
-  if (
-    currentState === GAME_STATES.playing
-    && (event.code === "ArrowUp" || event.code === "ArrowDown")
-  ) {
-    if (!event.repeat) {
-      adjustActivePressure(event.code === "ArrowUp" ? 1 : -1);
-    }
-    input.keysDown.add(action);
-    return;
-  }
-
-  if (action === "space" && !event.repeat) {
-    activateCurrentState();
-  }
-  input.keysDown.add(action);
+  const keyId = event.code || event.key.toLowerCase();
+  input.keysDown.set(keyId, action);
+  input.keyRepeatTimers.set(keyId, KEY_REPEAT_DELAY_SECONDS);
+  applyKeyboardAction(action);
 }
 
 function handleKeyUp(event) {
-  const action = event.code === "Space"
-    ? "space"
-    : KEY_BINDINGS.get(event.key.toLowerCase());
-  if (action) {
-    input.keysDown.delete(action);
-  }
+  const keyId = event.code || event.key.toLowerCase();
+  input.keysDown.delete(keyId);
+  input.keyRepeatTimers.delete(keyId);
 }
 
 function drawTank(x, y, label, pressureMpa, accentColor, tankIndex) {
@@ -1397,8 +1466,7 @@ function gameLoop(timestamp) {
 window.addEventListener("keydown", handleKeyDown);
 window.addEventListener("keyup", handleKeyUp);
 window.addEventListener("blur", () => {
-  input.keysDown.clear();
-  input.pointer.isDown = false;
+  clearHeldInput();
 });
 window.addEventListener("pointerup", () => {
   input.pointer.isDown = false;
