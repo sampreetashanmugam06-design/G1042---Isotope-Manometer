@@ -107,11 +107,13 @@ const levelTitle = document.getElementById("levelTitle");
 const levelObjective = document.getElementById("levelObjective");
 const levelNumber = document.getElementById("levelNumber");
 const targetCount = document.getElementById("targetCount");
+const activeUnitLabel = document.getElementById("activeUnitLabel");
 
 let previousFrameTime = 0;
 let elapsedTime = 0;
 let currentState = GAME_STATES.start;
 let currentLevelIndex = 0;
+let activeUnitIndex = 0;
 
 function getCurrentLevel() {
   return LEVELS[currentLevelIndex];
@@ -137,6 +139,8 @@ function renderGameState() {
   levelObjective.textContent = level.objective;
   levelNumber.textContent = String(level.id).padStart(2, "0");
   targetCount.textContent = String(level.targets.length).padStart(2, "0");
+  activeUnitIndex = Math.min(activeUnitIndex, level.targets.length - 1);
+  activeUnitLabel.textContent = level.targets[activeUnitIndex].label;
 
   if (isPlaying) {
     return;
@@ -184,6 +188,7 @@ const gameManager = Object.freeze({
   },
   start() {
     currentLevelIndex = 0;
+    activeUnitIndex = 0;
     elapsedTime = 0;
     transitionTo(GAME_STATES.playing);
   },
@@ -201,6 +206,7 @@ const gameManager = Object.freeze({
     }
 
     currentLevelIndex += 1;
+    activeUnitIndex = 0;
     transitionTo(GAME_STATES.playing);
   },
   win() {
@@ -211,8 +217,12 @@ const gameManager = Object.freeze({
   },
   restart() {
     currentLevelIndex = 0;
+    activeUnitIndex = 0;
     elapsedTime = 0;
     transitionTo(GAME_STATES.playing);
+  },
+  get activeUnit() {
+    return getCurrentLevel().targets[activeUnitIndex];
   },
   get level() {
     return getCurrentLevel();
@@ -237,6 +247,45 @@ function updatePointerPosition(event) {
     0,
     Math.min(GAME_HEIGHT, ((event.clientY - rect.top) / rect.height) * GAME_HEIGHT)
   );
+  canvas.style.cursor = currentState === GAME_STATES.playing
+    && getTargetIndexAtPointer() !== -1
+    ? "pointer"
+    : "";
+}
+
+function getTargetIndexAtPointer() {
+  const targets = getCurrentLevel().targets;
+  let closestIndex = -1;
+  let closestDistance = 32 * 32;
+
+  targets.forEach((target, index) => {
+    const deltaX = input.pointer.x - target.position.x;
+    const deltaY = input.pointer.y - target.position.y;
+    const distance = deltaX * deltaX + deltaY * deltaY;
+    if (distance <= closestDistance) {
+      closestDistance = distance;
+      closestIndex = index;
+    }
+  });
+
+  return closestIndex;
+}
+
+function changeActiveUnit(direction) {
+  const targetCount = getCurrentLevel().targets.length;
+  activeUnitIndex = (activeUnitIndex + direction + targetCount) % targetCount;
+  renderGameState();
+}
+
+function selectUnitAtPointer() {
+  const targetIndex = getTargetIndexAtPointer();
+  if (targetIndex === -1) {
+    return false;
+  }
+
+  activeUnitIndex = targetIndex;
+  renderGameState();
+  return true;
 }
 
 function resizeCanvas() {
@@ -281,6 +330,17 @@ function handleKeyDown(event) {
   }
 
   event.preventDefault();
+  if (
+    currentState === GAME_STATES.playing
+    && (event.code === "ArrowLeft" || event.code === "ArrowRight")
+  ) {
+    if (!event.repeat) {
+      changeActiveUnit(event.code === "ArrowRight" ? 1 : -1);
+    }
+    input.keysDown.add(action);
+    return;
+  }
+
   if (action === "space" && !event.repeat) {
     activateCurrentState();
   }
@@ -598,6 +658,20 @@ function drawCyclotron() {
     context.beginPath();
     context.arc(x, y, 12 + pulse * 2, 0, Math.PI * 2);
     context.stroke();
+    if (index === activeUnitIndex) {
+      context.setLineDash([3, 4]);
+      context.strokeStyle = "#e4f5f6";
+      context.globalAlpha = 0.9;
+      context.beginPath();
+      context.arc(x, y, 23 + pulse * 2, 0, Math.PI * 2);
+      context.stroke();
+      context.setLineDash([]);
+      context.globalAlpha = 1;
+      context.fillStyle = "#e4f5f6";
+      context.font = "600 8px Segoe UI, sans-serif";
+      context.textAlign = "center";
+      context.fillText(`ACTIVE · ${target.label.toUpperCase()}`, x, y - 29);
+    }
     context.restore();
   }
 
@@ -649,7 +723,11 @@ canvas.addEventListener("pointerdown", (event) => {
 canvas.addEventListener("click", (event) => {
   updatePointerPosition(event);
   input.pointer.lastClick = { x: input.pointer.x, y: input.pointer.y };
-  activateCurrentState();
+  if (currentState === GAME_STATES.playing) {
+    selectUnitAtPointer();
+  } else {
+    activateCurrentState();
+  }
 });
 stateAction.addEventListener("click", activateCurrentState);
 

@@ -163,6 +163,10 @@ h2 {
   font-size: 11px;
 }
 
+#activeUnitLabel {
+  color: #e8c47e;
+}
+
 .canvas-frame {
   position: relative;
   padding: 1px;
