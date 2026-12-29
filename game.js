@@ -26,8 +26,9 @@ let hazardSpawnAccumulator = 0;
 const LEVELS = Object.freeze([
   Object.freeze({
     id: 1,
-    name: "Tutorial: Single Target",
+    name: "Tutorial Room: Single Target",
     type: "Tutorial",
+    roomLabel: "TUTORIAL ROOM",
     objective: "Equalize the target within ±0.05 kPa. Trail contact briefly blocks its pressure route.",
     equalizeThreshold: 0.05,
     targets: Object.freeze([
@@ -40,19 +41,23 @@ const LEVELS = Object.freeze([
   }),
   Object.freeze({
     id: 2,
-    name: "Dual-Target Calibration",
-    type: "Dual-target",
-    objective: "Equalize both targets within ±0.05 kPa. Trail contact briefly blocks the affected route.",
+    name: "Split-Lane Dual-Target Challenge",
+    type: "Split-lane",
+    roomLabel: "SPLIT-LANE CHALLENGE · 30s",
+    timeLimitSeconds: 30,
+    objective: "Equalize both lane targets within ±0.05 kPa before time expires. Trail contact briefly blocks the affected route.",
     equalizeThreshold: 0.05,
     targets: Object.freeze([
       Object.freeze({
         id: "target-a",
-        label: "Target A",
+        label: "Lane A",
+        color: "#65e0e8",
         position: Object.freeze({ x: 340, y: 270 }),
       }),
       Object.freeze({
         id: "target-b",
-        label: "Target B",
+        label: "Lane B",
+        color: "#f0c578",
         position: Object.freeze({ x: 620, y: 270 }),
       }),
     ]),
@@ -303,7 +308,7 @@ function renderGameState() {
   gameOverlay.hidden = isPlaying;
   gameOverlay.setAttribute("aria-hidden", String(isPlaying));
 
-  levelLabel.textContent = `LEVEL ${String(level.id).padStart(2, "0")} / ${String(LEVELS.length).padStart(2, "0")} · ${level.type.toUpperCase()}`;
+  levelLabel.textContent = `LEVEL ${String(level.id).padStart(2, "0")} / ${String(LEVELS.length).padStart(2, "0")} · ${level.roomLabel}`;
   levelTitle.textContent = level.name;
   levelObjective.textContent = level.objective;
   levelNumber.textContent = String(level.id).padStart(2, "0");
@@ -409,6 +414,11 @@ const gameManager = Object.freeze({
     currentLevelIndex += 1;
     activeUnitIndex = 0;
     currentPlayerIndex = (currentPlayerIndex + 1) % playerScores.length;
+    const levelTimeLimit = getCurrentLevel().timeLimitSeconds;
+    if (levelTimeLimit !== undefined) {
+      timeRemaining = Math.min(timeRemaining, levelTimeLimit);
+      renderTimer();
+    }
     transitionTo(GAME_STATES.playing);
   },
   win() {
@@ -1019,6 +1029,10 @@ function drawCyclotron() {
     context.stroke();
   }
 
+  if (getCurrentLevel().id === 2) {
+    drawSplitLanes();
+  }
+
   context.fillStyle = "rgba(42, 115, 132, 0.16)";
   context.strokeStyle = "rgba(115, 222, 228, 0.58)";
   context.lineWidth = 1.5;
@@ -1037,7 +1051,7 @@ function drawCyclotron() {
   for (const [index, target] of getCurrentLevel().targets.entries()) {
     const { x, y } = target.position;
     const isBlocked = isUnitBlocked(index);
-    const color = isBlocked ? "#ff667a" : index === 0 ? "#65e0e8" : "#f0c578";
+    const color = isBlocked ? "#ff667a" : target.color || (index === 0 ? "#65e0e8" : "#f0c578");
     context.save();
     context.shadowColor = color;
     context.shadowBlur = 15 + pulse * 5;
@@ -1090,6 +1104,51 @@ function drawCyclotron() {
   context.fillStyle = "rgba(239, 129, 151, 0.78)";
   context.textAlign = "right";
   context.fillText("ORBITAL PARTICLE HAZARD", GAME_WIDTH - 36, 35);
+}
+
+function drawSplitLanes() {
+  const lanes = [
+    {
+      label: "LANE A",
+      color: "#65e0e8",
+      start: { x: -45, y: 0 },
+      control: { x: -110, y: -44 },
+      end: { x: -140, y: 0 },
+      labelPosition: { x: -95, y: -44 },
+    },
+    {
+      label: "LANE B",
+      color: "#f0c578",
+      start: { x: 45, y: 0 },
+      control: { x: 110, y: 44 },
+      end: { x: 140, y: 0 },
+      labelPosition: { x: 95, y: 46 },
+    },
+  ];
+
+  context.save();
+  context.lineWidth = 3;
+  context.setLineDash([7, 7]);
+  for (const lane of lanes) {
+    context.strokeStyle = lane.color;
+    context.shadowColor = lane.color;
+    context.shadowBlur = 8;
+    context.beginPath();
+    context.moveTo(lane.start.x, lane.start.y);
+    context.quadraticCurveTo(
+      lane.control.x,
+      lane.control.y,
+      lane.end.x,
+      lane.end.y
+    );
+    context.stroke();
+    context.shadowBlur = 0;
+    context.fillStyle = lane.color;
+    context.font = "700 8px Segoe UI, sans-serif";
+    context.textAlign = "center";
+    context.fillText(lane.label, lane.labelPosition.x, lane.labelPosition.y);
+  }
+  context.restore();
 }
 
 function drawParticleHazard() {
