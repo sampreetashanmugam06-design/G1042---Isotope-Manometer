@@ -416,23 +416,40 @@ function activateCurrentState() {
   }
 }
 
+function resetRun() {
+  currentLevelIndex = 0;
+  activeUnitIndex = 0;
+  currentPlayerIndex = 0;
+  comboCount = 0;
+  playerScores = [0, 0];
+  elapsedTime = 0;
+  timeRemaining = getCurrentLevel().timeLimitSeconds ?? 0;
+  resetUnitPressures();
+  hazardParticles.length = 0;
+  hazardAngle = 0;
+  hazardSpawnAccumulator = 0;
+  input.keysDown.clear();
+  input.pointer.x = 0;
+  input.pointer.y = 0;
+  input.pointer.isDown = false;
+  input.pointer.lastClick = null;
+  resetTankPressures();
+  clearTimerExtensionFeedback();
+  renderTimer();
+
+  if (currentState === GAME_STATES.playing) {
+    renderGameState();
+  } else {
+    transitionTo(GAME_STATES.playing);
+  }
+}
+
 const gameManager = Object.freeze({
   get state() {
     return currentState;
   },
   start() {
-    currentLevelIndex = 0;
-    activeUnitIndex = 0;
-    currentPlayerIndex = 0;
-    comboCount = 0;
-    playerScores = [0, 0];
-    elapsedTime = 0;
-    timeRemaining = getCurrentLevel().timeLimitSeconds ?? 0;
-    resetUnitPressures();
-    resetTankPressures();
-    clearTimerExtensionFeedback();
-    renderTimer();
-    transitionTo(GAME_STATES.playing);
+    resetRun();
   },
   levelComplete() {
     gameManager.cleanPass();
@@ -497,18 +514,7 @@ const gameManager = Object.freeze({
     transitionTo(GAME_STATES.gameOver);
   },
   restart() {
-    currentLevelIndex = 0;
-    activeUnitIndex = 0;
-    currentPlayerIndex = 0;
-    comboCount = 0;
-    playerScores = [0, 0];
-    elapsedTime = 0;
-    timeRemaining = getCurrentLevel().timeLimitSeconds ?? 0;
-    resetUnitPressures();
-    resetTankPressures();
-    clearTimerExtensionFeedback();
-    renderTimer();
-    transitionTo(GAME_STATES.playing);
+    resetRun();
   },
   get activeUnit() {
     return getCurrentLevel().targets[activeUnitIndex];
@@ -711,6 +717,14 @@ function updateParticleHazard(deltaTime) {
 }
 
 function handleKeyDown(event) {
+  if (event.code === "KeyR") {
+    event.preventDefault();
+    if (!event.repeat) {
+      gameManager.restart();
+    }
+    return;
+  }
+
   const action = event.code === "Space"
     ? "space"
     : KEY_BINDINGS.get(event.key.toLowerCase());
@@ -1300,6 +1314,9 @@ canvas.addEventListener("click", (event) => {
   }
 });
 stateAction.addEventListener("click", activateCurrentState);
+document.getElementById("restartButton").addEventListener("click", () => {
+  gameManager.restart();
+});
 
 renderGameState();
 resizeCanvas();

@@ -55,7 +55,7 @@ body {
 
 .hub-bar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(70px, 0.7fr)) minmax(170px, 1.7fr);
+  grid-template-columns: repeat(4, minmax(70px, 0.7fr)) minmax(150px, 1.7fr) auto;
   gap: 10px;
   margin-bottom: 18px;
   padding: 11px;
@@ -156,6 +156,48 @@ body {
   background: #71e0b4;
   box-shadow: 0 0 10px currentColor;
   transition: width 180ms ease, background-color 180ms ease;
+}
+
+.hub-restart {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 0 13px;
+  border: 1px solid rgba(85, 217, 232, 0.42);
+  color: var(--color-cyan);
+  background: rgba(37, 131, 148, 0.1);
+  font: inherit;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.hub-restart kbd {
+  display: grid;
+  width: 17px;
+  height: 17px;
+  place-items: center;
+  border: 1px solid rgba(85, 217, 232, 0.3);
+  color: #a7bdc9;
+  font: inherit;
+  font-size: 8px;
+}
+
+.hub-restart:hover {
+  border-color: rgba(85, 217, 232, 0.75);
+  background: rgba(37, 131, 148, 0.22);
+}
+
+.hub-restart:focus-visible {
+  outline: 2px solid #e4edf6;
+  outline-offset: 3px;
 }
 
 .brand {
@@ -553,6 +595,11 @@ h2 {
     grid-column: 1 / -1;
     min-height: 44px;
     padding: 7px 8px;
+  }
+
+  .hub-restart {
+    grid-column: 1 / -1;
+    width: 100%;
   }
 
   .hub-value {
