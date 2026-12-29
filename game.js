@@ -266,11 +266,10 @@ function resizeCanvas() {
 }
 
 function update(deltaTime) {
+  elapsedTime += deltaTime;
   if (currentState !== GAME_STATES.playing) {
     return;
   }
-
-  elapsedTime += deltaTime;
 }
 
 function handleKeyDown(event) {
@@ -412,6 +411,89 @@ function drawPipe(startX, endX, y, accentColor) {
   context.restore();
 }
 
+function drawManometer(x, y, label, color, phase, pressure) {
+  const leftX = x + 21;
+  const rightX = x + 66;
+  const topY = y + 43;
+  const bottomY = y + 116;
+  const bendY = y + 132;
+  const oscillation = Math.sin(elapsedTime * 2.4 + phase);
+  const leftLevel = y + 74 + oscillation * 10;
+  const rightLevel = y + 74 - oscillation * 10;
+
+  context.save();
+  context.fillStyle = "rgba(9, 21, 31, 0.9)";
+  context.strokeStyle = "rgba(104, 151, 170, 0.24)";
+  context.lineWidth = 1;
+  context.beginPath();
+  context.roundRect(x, y, 88, 153, 8);
+  context.fill();
+  context.stroke();
+
+  context.fillStyle = "#90a8b7";
+  context.font = "600 8px Segoe UI, sans-serif";
+  context.textAlign = "center";
+  context.fillText(label, x + 44, y + 14);
+
+  context.fillStyle = color;
+  context.font = "600 8px Segoe UI, sans-serif";
+  context.fillText(`${pressure} kPa`, x + 44, y + 29);
+
+  context.beginPath();
+  context.moveTo(leftX, topY);
+  context.lineTo(leftX, bottomY);
+  context.quadraticCurveTo((leftX + rightX) / 2, bendY + 8, rightX, bottomY);
+  context.lineTo(rightX, topY);
+  context.lineCap = "round";
+
+  context.strokeStyle = "rgba(119, 177, 194, 0.2)";
+  context.lineWidth = 19;
+  context.stroke();
+  context.strokeStyle = "rgba(93, 143, 160, 0.7)";
+  context.lineWidth = 15;
+  context.stroke();
+  context.strokeStyle = "#07131c";
+  context.lineWidth = 11;
+  context.stroke();
+
+  context.beginPath();
+  context.moveTo(leftX, leftLevel);
+  context.lineTo(leftX, bottomY);
+  context.quadraticCurveTo((leftX + rightX) / 2, bendY + 8, rightX, bottomY);
+  context.lineTo(rightX, rightLevel);
+  context.strokeStyle = color;
+  context.globalAlpha = 0.86;
+  context.lineWidth = 8;
+  context.stroke();
+  context.globalAlpha = 1;
+
+  context.strokeStyle = "rgba(221, 245, 246, 0.54)";
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.moveTo(leftX - 4, leftLevel);
+  context.lineTo(leftX + 4, leftLevel);
+  context.moveTo(rightX - 4, rightLevel);
+  context.lineTo(rightX + 4, rightLevel);
+  context.stroke();
+
+  context.strokeStyle = "rgba(172, 202, 211, 0.38)";
+  context.lineWidth = 1;
+  for (let tick = 0; tick < 5; tick += 1) {
+    const tickY = topY + tick * 15;
+    context.beginPath();
+    context.moveTo(x + 8, tickY);
+    context.lineTo(x + (tick % 2 === 0 ? 14 : 11), tickY);
+    context.moveTo(x + 74, tickY);
+    context.lineTo(x + (tick % 2 === 0 ? 80 : 77), tickY);
+    context.stroke();
+  }
+
+  context.fillStyle = "rgba(114, 153, 170, 0.62)";
+  context.font = "7px Segoe UI, sans-serif";
+  context.fillText("ΔP", x + 44, y + 146);
+  context.restore();
+}
+
 function drawCyclotron() {
   const centerX = GAME_WIDTH / 2;
   const centerY = GAME_HEIGHT / 2;
@@ -438,6 +520,8 @@ function drawCyclotron() {
   drawPipe(620, 770, centerY + 55, "#e6b86b");
   drawTank(96, 175, "TANK 01", "2.4 MPa", "#55d9e8");
   drawTank(770, 175, "TANK 02", "1.8 MPa", "#e6b86b");
+  drawManometer(214, 151, "U-TUBE A", "#62dbe5", 0, "0.42");
+  drawManometer(658, 151, "U-TUBE B", "#edc274", 1.4, "0.28");
 
   context.save();
   context.translate(centerX, centerY);
