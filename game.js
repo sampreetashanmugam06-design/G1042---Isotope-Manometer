@@ -12,10 +12,11 @@ const CLEAN_PASS_TIME_BONUS_SECONDS = 10;
 const TANK_BLOWOUT_THRESHOLD_MPA = 3;
 const TANK_PRESSURE_RISE_MPA_PER_SECOND = 0.02;
 const INITIAL_TANK_PRESSURES_MPA = Object.freeze([2.4, 1.8]);
-const HAZARD_RING_RADIUS = 122;
+const HAZARD_RING_RADIUS = 150;
 const HAZARD_ANGULAR_SPEED = 0.9;
 const HAZARD_PARTICLE_INTERVAL = 0.045;
 const HAZARD_PARTICLE_LIFETIME = 1.1;
+const HAZARD_COLLISION_RADIUS = 18;
 const INITIAL_UNIT_PRESSURES = Object.freeze([0.42, 0.28]);
 let unitPressures = [...INITIAL_UNIT_PRESSURES];
 let tankPressuresMpa = [...INITIAL_TANK_PRESSURES_MPA];
@@ -27,13 +28,13 @@ const LEVELS = Object.freeze([
     id: 1,
     name: "Tutorial: Single Target",
     type: "Tutorial",
-    objective: "Equalize the target pressure within ±0.05 kPa for a clean pass.",
+    objective: "Equalize the target within ±0.05 kPa. Trail contact briefly blocks its pressure route.",
     equalizeThreshold: 0.05,
     targets: Object.freeze([
       Object.freeze({
         id: "target-a",
         label: "Target A",
-        position: Object.freeze({ x: 480, y: 270 }),
+        position: Object.freeze({ x: 480, y: 120 }),
       }),
     ]),
   }),
@@ -41,7 +42,7 @@ const LEVELS = Object.freeze([
     id: 2,
     name: "Dual-Target Calibration",
     type: "Dual-target",
-    objective: "Equalize both target pressures within ±0.05 kPa for a clean pass.",
+    objective: "Equalize both targets within ±0.05 kPa. Trail contact briefly blocks the affected route.",
     equalizeThreshold: 0.05,
     targets: Object.freeze([
       Object.freeze({
@@ -157,6 +158,30 @@ function getPlayerName(index) {
   return `Player ${index + 1}`;
 }
 
+function isUnitBlocked(unitIndex) {
+  if (currentState !== GAME_STATES.playing) {
+    return false;
+  }
+
+  const target = getCurrentLevel().targets[unitIndex];
+  if (!target) {
+    return false;
+  }
+
+  return hazardParticles.some((particle) => {
+    const deltaX = target.position.x - particle.x;
+    const deltaY = target.position.y - particle.y;
+    const collisionDistance = HAZARD_COLLISION_RADIUS + particle.size;
+    return deltaX * deltaX + deltaY * deltaY <= collisionDistance * collisionDistance;
+  });
+}
+
+function renderActiveUnitStatus() {
+  const activeUnit = getCurrentLevel().targets[activeUnitIndex];
+  const status = isUnitBlocked(activeUnitIndex) ? " · BLOCKED" : "";
+  activeUnitLabel.textContent = `${activeUnit.label}${status}`;
+}
+
 function resetTankPressures() {
   tankPressuresMpa = [...INITIAL_TANK_PRESSURES_MPA];
   blownTankIndex = null;
@@ -236,6 +261,10 @@ function isCurrentLevelEqualized() {
 }
 
 function adjustUnitPressure(unitIndex, direction) {
+  if (isUnitBlocked(unitIndex)) {
+    return;
+  }
+
   const nextPressure = unitPressures[unitIndex] + direction * PRESSURE_STEP;
   unitPressures[unitIndex] = Math.max(
     MIN_PRESSURE,
@@ -280,7 +309,7 @@ function renderGameState() {
   levelNumber.textContent = String(level.id).padStart(2, "0");
   targetCount.textContent = String(level.targets.length).padStart(2, "0");
   activeUnitIndex = Math.min(activeUnitIndex, level.targets.length - 1);
-  activeUnitLabel.textContent = level.targets[activeUnitIndex].label;
+  renderActiveUnitStatus();
   activePlayerLabel.textContent = getPlayerName(currentPlayerIndex).toUpperCase();
   comboLabel.textContent = `×${comboCount}`;
   playerOneScore.textContent = String(playerScores[0]);
@@ -442,6 +471,11 @@ const gameManager = Object.freeze({
   get tankPressures() {
     return [...tankPressuresMpa];
   },
+  get blockedUnits() {
+    return getCurrentLevel().targets
+      .filter((_, index) => isUnitBlocked(index))
+      .map((target) => target.label);
+  },
   get level() {
     return getCurrentLevel();
   },
@@ -466,7 +500,13 @@ function updatePointerPosition(event) {
     Math.min(GAME_HEIGHT, ((event.clientY - rect.top) / rect.height) * GAME_HEIGHT)
   );
   canvas.style.cursor = currentState === GAME_STATES.playing
-    && (getTargetIndexAtPointer() !== -1 || getPressureValveAtPointer() !== null)
+    && (
+      getTargetIndexAtPointer() !== -1
+      || (
+        getPressureValveAtPointer() !== null
+        && !isUnitBlocked(getPressureValveAtPointer().unitIndex)
+      )
+    )
     ? "pointer"
     : "";
 }
@@ -555,6 +595,7 @@ function resizeCanvas() {
 function update(deltaTime) {
   elapsedTime += deltaTime;
   updateParticleHazard(deltaTime);
+  renderActiveUnitStatus();
   if (currentState === GAME_STATES.playing) {
     timeRemaining = Math.max(0, timeRemaining - deltaTime);
     tankPressuresMpa = tankPressuresMpa.map((pressure) => (
@@ -995,7 +1036,8 @@ function drawCyclotron() {
 
   for (const [index, target] of getCurrentLevel().targets.entries()) {
     const { x, y } = target.position;
-    const color = index === 0 ? "#65e0e8" : "#f0c578";
+    const isBlocked = isUnitBlocked(index);
+    const color = isBlocked ? "#ff667a" : index === 0 ? "#65e0e8" : "#f0c578";
     context.save();
     context.shadowColor = color;
     context.shadowBlur = 15 + pulse * 5;
@@ -1007,8 +1049,14 @@ function drawCyclotron() {
     context.strokeStyle = `${color}aa`;
     context.lineWidth = 1;
     context.beginPath();
-    context.arc(x, y, 12 + pulse * 2, 0, Math.PI * 2);
+    context.arc(x, y, isBlocked ? 16 + pulse * 2 : 12 + pulse * 2, 0, Math.PI * 2);
     context.stroke();
+    if (isBlocked) {
+      context.fillStyle = "#ffb3bd";
+      context.font = "700 8px Segoe UI, sans-serif";
+      context.textAlign = "center";
+      context.fillText("ROUTE BLOCKED", x, y + 34);
+    }
     if (index === activeUnitIndex) {
       context.setLineDash([3, 4]);
       context.strokeStyle = "#e4f5f6";
@@ -1124,7 +1172,9 @@ canvas.addEventListener("click", (event) => {
     const valve = getPressureValveAtPointer();
     if (valve) {
       activeUnitIndex = valve.unitIndex;
-      adjustUnitPressure(valve.unitIndex, valve.direction);
+      if (!isUnitBlocked(valve.unitIndex)) {
+        adjustUnitPressure(valve.unitIndex, valve.direction);
+      }
       renderGameState();
     } else {
       selectUnitAtPointer();
