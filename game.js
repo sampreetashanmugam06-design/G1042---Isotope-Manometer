@@ -4,6 +4,11 @@ const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
+const MIN_PRESSURE = 0;
+const MAX_PRESSURE = 1.5;
+const PRESSURE_STEP = 0.05;
+const INITIAL_UNIT_PRESSURES = Object.freeze([0.42, 0.28]);
+let unitPressures = [...INITIAL_UNIT_PRESSURES];
 const LEVELS = Object.freeze([
   Object.freeze({
     id: 1,
@@ -119,6 +124,22 @@ function getCurrentLevel() {
   return LEVELS[currentLevelIndex];
 }
 
+function adjustUnitPressure(unitIndex, direction) {
+  const nextPressure = unitPressures[unitIndex] + direction * PRESSURE_STEP;
+  unitPressures[unitIndex] = Math.max(
+    MIN_PRESSURE,
+    Math.min(MAX_PRESSURE, Math.round(nextPressure * 100) / 100)
+  );
+}
+
+function adjustActivePressure(direction) {
+  adjustUnitPressure(activeUnitIndex, direction);
+}
+
+function resetUnitPressures() {
+  unitPressures = [...INITIAL_UNIT_PRESSURES];
+}
+
 function transitionTo(nextState) {
   if (!STATE_TRANSITIONS[currentState].includes(nextState)) {
     throw new Error(`Invalid game state transition: ${currentState} -> ${nextState}`);
@@ -190,6 +211,7 @@ const gameManager = Object.freeze({
     currentLevelIndex = 0;
     activeUnitIndex = 0;
     elapsedTime = 0;
+    resetUnitPressures();
     transitionTo(GAME_STATES.playing);
   },
   levelComplete() {
@@ -219,10 +241,14 @@ const gameManager = Object.freeze({
     currentLevelIndex = 0;
     activeUnitIndex = 0;
     elapsedTime = 0;
+    resetUnitPressures();
     transitionTo(GAME_STATES.playing);
   },
   get activeUnit() {
     return getCurrentLevel().targets[activeUnitIndex];
+  },
+  get pressures() {
+    return [...unitPressures];
   },
   get level() {
     return getCurrentLevel();
@@ -269,6 +295,26 @@ function getTargetIndexAtPointer() {
   });
 
   return closestIndex;
+}
+
+function getPressureValveAtPointer() {
+  const valveY = 151 + 152;
+  const valves = [
+    { unitIndex: 0, x: 214 + 25, direction: -1 },
+    { unitIndex: 0, x: 214 + 63, direction: 1 },
+    { unitIndex: 1, x: 658 + 25, direction: -1 },
+    { unitIndex: 1, x: 658 + 63, direction: 1 },
+  ];
+
+  return valves.find((valve) => {
+    if (valve.unitIndex >= getCurrentLevel().targets.length) {
+      return false;
+    }
+
+    const deltaX = input.pointer.x - valve.x;
+    const deltaY = input.pointer.y - valveY;
+    return deltaX * deltaX + deltaY * deltaY <= 13 * 13;
+  }) || null;
 }
 
 function changeActiveUnit(direction) {
@@ -336,6 +382,17 @@ function handleKeyDown(event) {
   ) {
     if (!event.repeat) {
       changeActiveUnit(event.code === "ArrowRight" ? 1 : -1);
+    }
+    input.keysDown.add(action);
+    return;
+  }
+
+  if (
+    currentState === GAME_STATES.playing
+    && (event.code === "ArrowUp" || event.code === "ArrowDown")
+  ) {
+    if (!event.repeat) {
+      adjustActivePressure(event.code === "ArrowUp" ? 1 : -1);
     }
     input.keysDown.add(action);
     return;
@@ -477,16 +534,21 @@ function drawManometer(x, y, label, color, phase, pressure) {
   const topY = y + 43;
   const bottomY = y + 116;
   const bendY = y + 132;
-  const oscillation = Math.sin(elapsedTime * 2.4 + phase);
-  const leftLevel = y + 74 + oscillation * 10;
-  const rightLevel = y + 74 - oscillation * 10;
+  const oscillation = Math.sin(elapsedTime * 2.4 + phase) * 1.5;
+  const pressureOffset = (pressure / MAX_PRESSURE) * 25;
+  const centerLevel = y + 79;
+  const leftLevel = centerLevel - pressureOffset + oscillation;
+  const rightLevel = centerLevel + pressureOffset - oscillation;
+  const minusX = x + 25;
+  const plusX = x + 63;
+  const valveY = y + 152;
 
   context.save();
   context.fillStyle = "rgba(9, 21, 31, 0.9)";
   context.strokeStyle = "rgba(104, 151, 170, 0.24)";
   context.lineWidth = 1;
   context.beginPath();
-  context.roundRect(x, y, 88, 153, 8);
+  context.roundRect(x, y, 88, 168, 8);
   context.fill();
   context.stroke();
 
@@ -497,7 +559,7 @@ function drawManometer(x, y, label, color, phase, pressure) {
 
   context.fillStyle = color;
   context.font = "600 8px Segoe UI, sans-serif";
-  context.fillText(`${pressure} kPa`, x + 44, y + 29);
+  context.fillText(`${pressure.toFixed(2)} kPa`, x + 44, y + 29);
 
   context.beginPath();
   context.moveTo(leftX, topY);
@@ -549,8 +611,21 @@ function drawManometer(x, y, label, color, phase, pressure) {
   }
 
   context.fillStyle = "rgba(114, 153, 170, 0.62)";
-  context.font = "7px Segoe UI, sans-serif";
-  context.fillText("ΔP", x + 44, y + 146);
+  context.font = "600 6px Segoe UI, sans-serif";
+  context.fillText("PRESSURE VALVE", x + 44, y + 139);
+
+  for (const [valveX, symbol] of [[minusX, "−"], [plusX, "+"]]) {
+    context.fillStyle = "rgba(19, 46, 59, 0.95)";
+    context.strokeStyle = `${color}aa`;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.arc(valveX, valveY, 9, 0, Math.PI * 2);
+    context.fill();
+    context.stroke();
+    context.fillStyle = "#e5f3f5";
+    context.font = "700 12px Segoe UI, sans-serif";
+    context.fillText(symbol, valveX, valveY + 4);
+  }
   context.restore();
 }
 
@@ -580,8 +655,8 @@ function drawCyclotron() {
   drawPipe(620, 770, centerY + 55, "#e6b86b");
   drawTank(96, 175, "TANK 01", "2.4 MPa", "#55d9e8");
   drawTank(770, 175, "TANK 02", "1.8 MPa", "#e6b86b");
-  drawManometer(214, 151, "U-TUBE A", "#62dbe5", 0, "0.42");
-  drawManometer(658, 151, "U-TUBE B", "#edc274", 1.4, "0.28");
+  drawManometer(214, 151, "U-TUBE A", "#62dbe5", 0, unitPressures[0]);
+  drawManometer(658, 151, "U-TUBE B", "#edc274", 1.4, unitPressures[1]);
 
   context.save();
   context.translate(centerX, centerY);
@@ -724,7 +799,14 @@ canvas.addEventListener("click", (event) => {
   updatePointerPosition(event);
   input.pointer.lastClick = { x: input.pointer.x, y: input.pointer.y };
   if (currentState === GAME_STATES.playing) {
-    selectUnitAtPointer();
+    const valve = getPressureValveAtPointer();
+    if (valve) {
+      activeUnitIndex = valve.unitIndex;
+      adjustUnitPressure(valve.unitIndex, valve.direction);
+      renderGameState();
+    } else {
+      selectUnitAtPointer();
+    }
   } else {
     activateCurrentState();
   }
