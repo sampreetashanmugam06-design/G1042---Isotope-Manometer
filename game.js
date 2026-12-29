@@ -144,6 +144,9 @@ const timerBonus = document.getElementById("timerBonus");
 const tankStatusIndicator = document.getElementById("tankStatusIndicator");
 const tankStatusText = document.getElementById("tankStatusText");
 const controlHint = document.getElementById("controlHint");
+const stabilityValue = document.getElementById("stabilityValue");
+const stabilityMeter = document.getElementById("stabilityMeter");
+const stabilityFill = document.getElementById("stabilityFill");
 
 let previousFrameTime = 0;
 let elapsedTime = 0;
@@ -238,6 +241,28 @@ function renderTimer() {
   }
 }
 
+function renderStabilityMeter() {
+  const targets = getCurrentLevel().targets;
+  const averagePressure = targets.reduce((total, _, index) => (
+    total + Math.abs(unitPressures[index])
+  ), 0) / targets.length;
+  const stability = Math.round(
+    (1 - Math.min(averagePressure / MAX_PRESSURE, 1)) * 100
+  );
+  const color = stability < 40
+    ? "#ff667a"
+    : stability < 75
+      ? "#e6b86b"
+      : "#71e0b4";
+
+  stabilityValue.textContent = `${stability}%`;
+  stabilityValue.style.color = color;
+  stabilityMeter.setAttribute("aria-valuenow", String(stability));
+  stabilityFill.style.width = `${stability}%`;
+  stabilityFill.style.backgroundColor = color;
+  stabilityFill.style.color = color;
+}
+
 function showTimerExtension() {
   if (!hasActiveCountdown()) {
     return;
@@ -324,6 +349,7 @@ function renderGameState() {
   const isPlaying = currentState === GAME_STATES.playing;
   renderTankStatus();
   renderTimer();
+  renderStabilityMeter();
   gameOverlay.hidden = isPlaying;
   gameOverlay.setAttribute("aria-hidden", String(isPlaying));
 
@@ -630,6 +656,7 @@ function update(deltaTime) {
   elapsedTime += deltaTime;
   updateParticleHazard(deltaTime);
   renderActiveUnitStatus();
+  renderStabilityMeter();
   if (currentState === GAME_STATES.playing && hasActiveCountdown()) {
     timeRemaining = Math.max(0, timeRemaining - deltaTime);
     tankPressuresMpa = tankPressuresMpa.map((pressure) => (

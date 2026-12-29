@@ -24,6 +24,46 @@
       </div>
     </header>
 
+    <section class="hub-bar" aria-label="Game status">
+      <div class="hub-metric">
+        <span class="hub-label">LEVEL</span>
+        <strong class="hub-value"><span id="levelNumber">01</span><small> / 02</small></strong>
+      </div>
+      <div class="hub-metric">
+        <span class="hub-label">SCORE</span>
+        <strong class="hub-value hub-score">
+          <span id="playerOneScore">0</span><span class="score-divider">–</span><span id="playerTwoScore">0</span>
+        </strong>
+        <span class="hub-subvalue">PLAYER 1 · PLAYER 2</span>
+      </div>
+      <div class="hub-metric">
+        <span class="hub-label">COMBO</span>
+        <strong class="hub-value" id="comboCount" aria-live="polite">×0</strong>
+      </div>
+      <div class="hub-metric">
+        <span class="hub-label">TIMER</span>
+        <strong class="hub-value timer-value" id="timerDisplay">TRAINING</strong>
+        <span class="timer-bonus" id="timerBonus" aria-live="polite" hidden></span>
+      </div>
+      <div class="hub-stability">
+        <div class="stability-heading">
+          <span class="hub-label">STABILITY</span>
+          <strong id="stabilityValue">72%</strong>
+        </div>
+        <div
+          class="stability-track"
+          id="stabilityMeter"
+          role="progressbar"
+          aria-label="Target pressure stability"
+          aria-valuemin="0"
+          aria-valuemax="100"
+          aria-valuenow="72"
+        >
+          <span class="stability-fill" id="stabilityFill"></span>
+        </div>
+      </div>
+    </section>
+
     <section class="instrument-panel" aria-label="Cyclotron simulation">
       <div class="panel-heading">
         <div>
@@ -32,13 +72,9 @@
           <p class="level-objective" id="levelObjective">Lower the target pressure into the ±0.05 kPa clean-pass band.</p>
         </div>
         <span class="panel-readout">
-          TIME <strong id="timerDisplay">TRAINING</strong><span class="timer-bonus" id="timerBonus" aria-live="polite" hidden></span><br>
-          LEVEL <strong id="levelNumber">01</strong> / <strong>02</strong><br>
           TARGETS <strong id="targetCount">01</strong><br>
           ACTIVE <strong id="activeUnitLabel" aria-live="polite">Target A</strong><br>
-          TURN <strong id="activePlayerLabel">PLAYER 1</strong><br>
-          COMBO <strong id="comboCount" aria-live="polite">×0</strong><br>
-          SCORE <strong id="playerOneScore">0</strong>–<strong id="playerTwoScore">0</strong>
+          TURN <strong id="activePlayerLabel">PLAYER 1</strong>
         </span>
       </div>
 

@@ -53,6 +53,111 @@ body {
   margin-bottom: 28px;
 }
 
+.hub-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(70px, 0.7fr)) minmax(170px, 1.7fr);
+  gap: 10px;
+  margin-bottom: 18px;
+  padding: 11px;
+  border: 1px solid var(--color-line);
+  background: linear-gradient(110deg, rgba(17, 29, 42, 0.96), rgba(10, 19, 30, 0.96));
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.2), inset 0 1px rgba(255, 255, 255, 0.025);
+}
+
+.hub-metric,
+.hub-stability {
+  min-width: 0;
+  min-height: 54px;
+  padding: 7px 12px;
+  border-right: 1px solid var(--color-line);
+}
+
+.hub-label {
+  display: block;
+  color: var(--color-muted);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+
+.hub-value {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-text);
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.025em;
+  line-height: 1.1;
+}
+
+.hub-value small {
+  color: var(--color-muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.hub-score {
+  color: var(--color-cyan);
+}
+
+.score-divider {
+  padding: 0 4px;
+  color: #64788b;
+}
+
+.hub-subvalue {
+  display: block;
+  margin-top: 3px;
+  color: #617386;
+  font-size: 6px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+}
+
+.timer-value {
+  display: inline-block;
+  font-variant-numeric: tabular-nums;
+}
+
+.hub-stability {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  border-right: 0;
+}
+
+.stability-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 9px;
+}
+
+.stability-heading strong {
+  color: #71e0b4;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.stability-track {
+  height: 6px;
+  overflow: hidden;
+  border: 1px solid rgba(127, 159, 179, 0.18);
+  border-radius: 99px;
+  background: #07111a;
+}
+
+.stability-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: #71e0b4;
+  box-shadow: 0 0 10px currentColor;
+  transition: width 180ms ease, background-color 180ms ease;
+}
+
 .brand {
   justify-content: flex-start;
   gap: 14px;
@@ -431,6 +536,35 @@ h2 {
 @media (max-width: 600px) {
   body {
     padding: 24px 14px;
+  }
+
+  .hub-bar {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 5px;
+    padding: 7px;
+  }
+
+  .hub-metric,
+  .hub-stability {
+    padding: 7px 5px;
+  }
+
+  .hub-stability {
+    grid-column: 1 / -1;
+    min-height: 44px;
+    padding: 7px 8px;
+  }
+
+  .hub-value {
+    font-size: 15px;
+  }
+
+  .hub-value small {
+    font-size: 8px;
+  }
+
+  .hub-subvalue {
+    font-size: 5px;
   }
 
   .lab-header {
