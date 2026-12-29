@@ -4,6 +4,46 @@ const canvas = document.getElementById("gameCanvas");
 const context = canvas.getContext("2d");
 const GAME_WIDTH = 960;
 const GAME_HEIGHT = 540;
+const GAME_STATES = Object.freeze({
+  start: "start",
+  playing: "playing",
+  levelComplete: "levelcomplete",
+  win: "win",
+  gameOver: "gameover",
+});
+const STATE_TRANSITIONS = Object.freeze({
+  start: ["playing"],
+  playing: ["levelcomplete", "win", "gameover"],
+  levelcomplete: ["playing", "win", "gameover"],
+  win: ["playing"],
+  gameover: ["playing"],
+});
+const STATE_PRESENTATION = Object.freeze({
+  start: {
+    eyebrow: "Simulation ready",
+    title: "Initialize chamber",
+    message: "Press Space or select below to begin.",
+    action: "Start simulation",
+  },
+  levelcomplete: {
+    eyebrow: "Sector secured",
+    title: "Level complete",
+    message: "The chamber is stable. Continue when you are ready.",
+    action: "Continue simulation",
+  },
+  win: {
+    eyebrow: "Mission complete",
+    title: "Research complete",
+    message: "All simulation objectives have been completed.",
+    action: "Run simulation again",
+  },
+  gameover: {
+    eyebrow: "Simulation halted",
+    title: "Containment lost",
+    message: "The run has ended. Restart to try again.",
+    action: "Restart simulation",
+  },
+});
 const KEY_BINDINGS = new Map([
   ["arrowup", "up"],
   ["w", "up"],
@@ -24,8 +64,82 @@ const input = {
   },
 };
 
+const gameOverlay = document.getElementById("gameOverlay");
+const stateEyebrow = document.getElementById("stateEyebrow");
+const stateTitle = document.getElementById("stateTitle");
+const stateMessage = document.getElementById("stateMessage");
+const stateAction = document.getElementById("stateAction");
+
 let previousFrameTime = 0;
 let elapsedTime = 0;
+let currentState = GAME_STATES.start;
+
+function transitionTo(nextState) {
+  if (!STATE_TRANSITIONS[currentState].includes(nextState)) {
+    throw new Error(`Invalid game state transition: ${currentState} -> ${nextState}`);
+  }
+
+  currentState = nextState;
+  renderGameState();
+}
+
+function renderGameState() {
+  const isPlaying = currentState === GAME_STATES.playing;
+  gameOverlay.hidden = isPlaying;
+  gameOverlay.setAttribute("aria-hidden", String(isPlaying));
+
+  if (isPlaying) {
+    return;
+  }
+
+  const presentation = STATE_PRESENTATION[currentState];
+  stateEyebrow.textContent = presentation.eyebrow;
+  stateTitle.textContent = presentation.title;
+  stateMessage.textContent = presentation.message;
+  stateAction.textContent = presentation.action;
+}
+
+function activateCurrentState() {
+  switch (currentState) {
+    case GAME_STATES.start:
+      gameManager.start();
+      break;
+    case GAME_STATES.levelComplete:
+      gameManager.continueLevel();
+      break;
+    case GAME_STATES.win:
+    case GAME_STATES.gameOver:
+      gameManager.restart();
+      break;
+  }
+}
+
+const gameManager = Object.freeze({
+  get state() {
+    return currentState;
+  },
+  start() {
+    elapsedTime = 0;
+    transitionTo(GAME_STATES.playing);
+  },
+  levelComplete() {
+    transitionTo(GAME_STATES.levelComplete);
+  },
+  continueLevel() {
+    transitionTo(GAME_STATES.playing);
+  },
+  win() {
+    transitionTo(GAME_STATES.win);
+  },
+  gameOver() {
+    transitionTo(GAME_STATES.gameOver);
+  },
+  restart() {
+    elapsedTime = 0;
+    transitionTo(GAME_STATES.playing);
+  },
+});
+window.gameManager = gameManager;
 
 function updatePointerPosition(event) {
   const rect = canvas.getBoundingClientRect();
@@ -70,6 +184,10 @@ function resizeCanvas() {
 }
 
 function update(deltaTime) {
+  if (currentState !== GAME_STATES.playing) {
+    return;
+  }
+
   elapsedTime += deltaTime;
 }
 
@@ -82,6 +200,9 @@ function handleKeyDown(event) {
   }
 
   event.preventDefault();
+  if (action === "space" && !event.repeat) {
+    activateCurrentState();
+  }
   input.keysDown.add(action);
 }
 
@@ -132,8 +253,11 @@ canvas.addEventListener("pointerdown", (event) => {
 canvas.addEventListener("click", (event) => {
   updatePointerPosition(event);
   input.pointer.lastClick = { x: input.pointer.x, y: input.pointer.y };
+  activateCurrentState();
 });
+stateAction.addEventListener("click", activateCurrentState);
 
+renderGameState();
 resizeCanvas();
 window.addEventListener("resize", resizeCanvas);
 

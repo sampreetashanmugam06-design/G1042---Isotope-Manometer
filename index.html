@@ -41,6 +41,14 @@
         <canvas id="gameCanvas" width="960" height="540" tabindex="0" aria-label="Cyclotron laboratory simulation">
           Your browser does not support the HTML canvas.
         </canvas>
+        <div class="game-overlay" id="gameOverlay" aria-live="polite">
+          <div class="overlay-card">
+            <p class="eyebrow" id="stateEyebrow">Simulation ready</p>
+            <h3 id="stateTitle">Initialize chamber</h3>
+            <p class="state-message" id="stateMessage">Press Space or select below to begin.</p>
+            <button class="state-action" id="stateAction" type="button">Start simulation</button>
+          </div>
+        </div>
       </div>
 
       <footer class="panel-footer">
