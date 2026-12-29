@@ -80,10 +80,10 @@ const STATE_TRANSITIONS = Object.freeze({
 });
 const STATE_PRESENTATION = Object.freeze({
   start: {
-    eyebrow: "",
-    title: "Initialize chamber",
-    message: "",
-    action: "Start simulation",
+    eyebrow: "Cyclotron pressure challenge",
+    title: "Isotope Manometer",
+    message: "Stabilize target pressures and chain clean passes.",
+    action: "Play",
   },
   levelcomplete: {
     eyebrow: "Threshold achieved",
@@ -350,6 +350,7 @@ function renderGameState() {
   renderTankStatus();
   renderTimer();
   renderStabilityMeter();
+  gameOverlay.classList.toggle("game-overlay--start", currentState === GAME_STATES.start);
   gameOverlay.hidden = isPlaying;
   gameOverlay.setAttribute("aria-hidden", String(isPlaying));
 
@@ -379,8 +380,7 @@ function renderGameState() {
   stateAction.textContent = presentation.action;
 
   if (currentState === GAME_STATES.start) {
-    stateEyebrow.textContent = `${String(level.id).padStart(2, "0")} · ${level.roomLabel}`;
-    stateMessage.textContent = `${level.objective} ${getPlayerName(currentPlayerIndex)} starts.`;
+    stateMessage.textContent = `${presentation.message} ${getPlayerName(currentPlayerIndex)} starts.`;
   } else if (currentState === GAME_STATES.levelComplete) {
     const nextLevel = LEVELS[currentLevelIndex + 1];
     stateEyebrow.textContent = `${getPlayerName(currentPlayerIndex).toUpperCase()} · CLEAN PASS ×${comboCount}`;
@@ -1309,7 +1309,11 @@ canvas.addEventListener("click", (event) => {
     } else {
       selectUnitAtPointer();
     }
-  } else {
+  } else if (
+    currentState === GAME_STATES.levelComplete
+    || currentState === GAME_STATES.win
+    || currentState === GAME_STATES.gameOver
+  ) {
     activateCurrentState();
   }
 });

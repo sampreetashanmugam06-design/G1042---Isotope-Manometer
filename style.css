@@ -412,6 +412,10 @@ h2 {
   display: none;
 }
 
+.game-overlay--start {
+  background: radial-gradient(ellipse at center, rgba(24, 69, 88, 0.3), rgba(4, 10, 17, 0.84));
+}
+
 .overlay-card {
   width: min(420px, 100%);
   padding: 30px 34px;
@@ -421,9 +425,20 @@ h2 {
   text-align: center;
 }
 
+.game-overlay--start .overlay-card {
+  border-color: rgba(85, 217, 232, 0.42);
+  box-shadow: 0 18px 56px rgba(0, 0, 0, 0.42), 0 0 32px rgba(85, 217, 232, 0.08);
+}
+
 .overlay-card .eyebrow {
   margin-bottom: 10px;
   color: var(--color-cyan);
+}
+
+.game-overlay--start .overlay-card h3 {
+  font-size: clamp(21px, 4vw, 34px);
+  letter-spacing: 0.015em;
+  text-shadow: 0 0 24px rgba(85, 217, 232, 0.17);
 }
 
 .overlay-card h3 {
@@ -433,11 +448,22 @@ h2 {
   font-weight: 500;
 }
 
+.game-overlay--start .state-message {
+  max-width: 340px;
+  margin-right: auto;
+  margin-left: auto;
+}
+
 .state-message {
   margin: 10px 0 22px;
   color: #96a9bb;
   font-size: 13px;
   line-height: 1.6;
+}
+
+.game-overlay--start .state-action {
+  min-width: 150px;
+  min-height: 46px;
 }
 
 .state-action {
