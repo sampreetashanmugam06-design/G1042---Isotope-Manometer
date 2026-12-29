@@ -143,6 +143,7 @@ const timerDisplay = document.getElementById("timerDisplay");
 const timerBonus = document.getElementById("timerBonus");
 const tankStatusIndicator = document.getElementById("tankStatusIndicator");
 const tankStatusText = document.getElementById("tankStatusText");
+const labStatus = document.querySelector(".lab-status");
 const controlHint = document.getElementById("controlHint");
 const stabilityValue = document.getElementById("stabilityValue");
 const stabilityMeter = document.getElementById("stabilityMeter");
@@ -209,17 +210,17 @@ function renderTankStatus() {
   const criticalTankIndex = tankPressuresMpa.findIndex(
     (pressure) => pressure >= TANK_BLOWOUT_THRESHOLD_MPA * 0.85
   );
+  const isAlert = blownTankIndex !== null || criticalTankIndex !== -1;
 
   if (blownTankIndex !== null) {
     tankStatusText.textContent = `TANK ${blownTankIndex + 1} BLOWOUT`;
-    tankStatusIndicator.classList.add("status-indicator--alert");
   } else if (criticalTankIndex !== -1) {
     tankStatusText.textContent = `TANK ${criticalTankIndex + 1} CRITICAL`;
-    tankStatusIndicator.classList.add("status-indicator--alert");
   } else {
     tankStatusText.textContent = "CHAMBER ONLINE";
-    tankStatusIndicator.classList.remove("status-indicator--alert");
   }
+  labStatus.classList.toggle("lab-status--alert", isAlert);
+  tankStatusIndicator.classList.toggle("status-indicator--alert", isAlert);
 }
 
 function formatTime(seconds) {
@@ -783,9 +784,22 @@ function drawTank(x, y, label, pressureMpa, accentColor, tankIndex) {
   const centerX = x + width / 2;
   const pressureRatio = Math.min(pressureMpa / TANK_BLOWOUT_THRESHOLD_MPA, 1);
   const isNearBlowout = pressureMpa >= TANK_BLOWOUT_THRESHOLD_MPA * 0.85;
+  const isBlownOut = blownTankIndex === tankIndex;
   const pressureColor = isNearBlowout ? "#ff667a" : accentColor;
-  const alarmPulse = 0.55 + Math.sin(elapsedTime * 10) * 0.45;
+  const alarmPulse = 0.55 + Math.sin(elapsedTime * 8) * 0.45;
   const needleAngle = Math.PI * 0.78 + pressureRatio * Math.PI * 1.44;
+
+  if (isNearBlowout) {
+    context.save();
+    context.globalAlpha = 0.12 + alarmPulse * 0.12;
+    context.shadowColor = pressureColor;
+    context.shadowBlur = 24 + alarmPulse * 12;
+    context.fillStyle = pressureColor;
+    context.beginPath();
+    context.roundRect(x - 3, y - 3, width + 6, height + 6, 20);
+    context.fill();
+    context.restore();
+  }
 
   context.save();
   context.shadowColor = pressureColor;
@@ -821,6 +835,9 @@ function drawTank(x, y, label, pressureMpa, accentColor, tankIndex) {
   context.stroke();
 
   const gaugeY = y + 56;
+  const gaugeStart = Math.PI * 0.78;
+  const gaugeEnd = Math.PI * 2.22;
+  const gaugeSweep = gaugeEnd - gaugeStart;
   context.fillStyle = "#08131c";
   context.strokeStyle = "rgba(129, 175, 191, 0.38)";
   context.beginPath();
@@ -828,19 +845,49 @@ function drawTank(x, y, label, pressureMpa, accentColor, tankIndex) {
   context.fill();
   context.stroke();
   context.strokeStyle = "rgba(137, 176, 190, 0.55)";
-  context.lineWidth = 1;
-  context.beginPath();
-  context.arc(centerX, gaugeY, 18, Math.PI * 0.9, Math.PI * 2.1);
-  context.stroke();
-  context.strokeStyle = pressureColor;
   context.lineWidth = 2;
+  context.beginPath();
+  context.arc(centerX, gaugeY, 18, gaugeStart, gaugeEnd);
+  context.stroke();
+  context.strokeStyle = "rgba(255, 102, 122, 0.8)";
+  context.lineWidth = 2.5;
+  context.beginPath();
+  context.arc(centerX, gaugeY, 18, gaugeStart + gaugeSweep * 0.85, gaugeEnd);
+  context.stroke();
+
+  for (let tick = 0; tick <= 10; tick += 1) {
+    const tickProgress = tick / 10;
+    const tickAngle = gaugeStart + gaugeSweep * tickProgress;
+    const innerRadius = tick % 5 === 0 ? 14 : 16;
+    const outerRadius = 21;
+    context.strokeStyle = tickProgress >= 0.85
+      ? "rgba(255, 130, 146, 0.9)"
+      : "rgba(181, 207, 216, 0.72)";
+    context.lineWidth = tick % 5 === 0 ? 1.2 : 0.8;
+    context.beginPath();
+    context.moveTo(
+      centerX + Math.cos(tickAngle) * innerRadius,
+      gaugeY + Math.sin(tickAngle) * innerRadius
+    );
+    context.lineTo(
+      centerX + Math.cos(tickAngle) * outerRadius,
+      gaugeY + Math.sin(tickAngle) * outerRadius
+    );
+    context.stroke();
+  }
+
+  context.strokeStyle = pressureColor;
+  context.lineWidth = 2.2;
+  context.shadowColor = pressureColor;
+  context.shadowBlur = isNearBlowout ? 5 + alarmPulse * 8 : 4;
   context.beginPath();
   context.moveTo(centerX, gaugeY);
   context.lineTo(centerX + Math.cos(needleAngle) * 13, gaugeY + Math.sin(needleAngle) * 13);
   context.stroke();
+  context.shadowBlur = 0;
   context.fillStyle = pressureColor;
   context.beginPath();
-  context.arc(centerX, gaugeY, 2.5, 0, Math.PI * 2);
+  context.arc(centerX, gaugeY, 3, 0, Math.PI * 2);
   context.fill();
 
   context.fillStyle = "#7792a2";
@@ -857,16 +904,27 @@ function drawTank(x, y, label, pressureMpa, accentColor, tankIndex) {
   context.fillStyle = "rgba(145, 170, 185, 0.7)";
   context.font = "600 6px Segoe UI, sans-serif";
   context.fillText(
-    isNearBlowout ? "OVERPRESSURE" : `MAX ${TANK_BLOWOUT_THRESHOLD_MPA.toFixed(1)} MPa`,
+    isBlownOut
+      ? "OVERPRESSURE"
+      : isNearBlowout
+        ? "HIGH PRESSURE"
+        : `MAX ${TANK_BLOWOUT_THRESHOLD_MPA.toFixed(1)} MPa`,
     centerX,
     y + 163
   );
 
-  if (isNearBlowout && blownTankIndex === tankIndex) {
-    context.fillStyle = `rgba(255, 102, 122, ${alarmPulse})`;
+  if (isNearBlowout) {
+    context.save();
+    context.globalAlpha = isBlownOut
+      ? 0.45 + alarmPulse * 0.55
+      : 0.3 + alarmPulse * 0.7;
+    context.fillStyle = pressureColor;
+    context.shadowColor = pressureColor;
+    context.shadowBlur = 7 + alarmPulse * 9;
     context.beginPath();
-    context.arc(x + width - 12, y + 13, 3, 0, Math.PI * 2);
+    context.arc(x + width - 12, y + 13, 3.5, 0, Math.PI * 2);
     context.fill();
+    context.restore();
   }
   context.restore();
 }
@@ -1010,6 +1068,68 @@ function drawManometer(x, y, label, color, phase, pressure, equalizeThreshold) {
   context.restore();
 }
 
+function drawIsotopeCore() {
+  const glow = 0.5 + Math.sin(elapsedTime * 3.2) * 0.5;
+
+  context.save();
+  context.shadowColor = "#55d9e8";
+  context.shadowBlur = 18 + glow * 20;
+  context.fillStyle = "rgba(9, 28, 39, 0.94)";
+  context.beginPath();
+  context.arc(0, 0, 44, 0, Math.PI * 2);
+  context.fill();
+  context.shadowBlur = 0;
+
+  context.strokeStyle = `rgba(85, 217, 232, ${0.38 + glow * 0.35})`;
+  context.lineWidth = 1.5;
+  context.beginPath();
+  context.arc(0, 0, 42, 0, Math.PI * 2);
+  context.stroke();
+
+  const orbits = [
+    { rotation: elapsedTime * 0.72, radiusX: 30, radiusY: 11, color: "#55d9e8" },
+    { rotation: -elapsedTime * 0.48 + 1, radiusX: 27, radiusY: 13, color: "#f0c578" },
+    { rotation: elapsedTime * 0.34 + 2.1, radiusX: 23, radiusY: 9, color: "#9cecf0" },
+  ];
+
+  for (const orbit of orbits) {
+    context.save();
+    context.rotate(orbit.rotation);
+    context.strokeStyle = `${orbit.color}80`;
+    context.lineWidth = 1;
+    context.beginPath();
+    context.ellipse(0, 0, orbit.radiusX, orbit.radiusY, 0, 0, Math.PI * 2);
+    context.stroke();
+    context.shadowColor = orbit.color;
+    context.shadowBlur = 8 + glow * 7;
+    context.fillStyle = orbit.color;
+    context.beginPath();
+    context.arc(orbit.radiusX, 0, 2.2, 0, Math.PI * 2);
+    context.fill();
+    context.restore();
+  }
+
+  for (const nucleon of [
+    { x: -4, y: -2, color: "#76e9f0" },
+    { x: 4, y: -2, color: "#f0c578" },
+    { x: 0, y: 4, color: "#d8f8f5" },
+  ]) {
+    context.shadowColor = nucleon.color;
+    context.shadowBlur = 7 + glow * 6;
+    context.fillStyle = nucleon.color;
+    context.beginPath();
+    context.arc(nucleon.x, nucleon.y, 3.4, 0, Math.PI * 2);
+    context.fill();
+  }
+
+  context.shadowBlur = 0;
+  context.fillStyle = "rgba(203, 239, 241, 0.88)";
+  context.font = "700 6px Segoe UI, sans-serif";
+  context.textAlign = "center";
+  context.fillText("ISOTOPE CORE", 0, 34);
+  context.restore();
+}
+
 function drawCyclotron() {
   const centerX = GAME_WIDTH / 2;
   const centerY = GAME_HEIGHT / 2;
@@ -1105,17 +1225,7 @@ function drawCyclotron() {
     drawSplitLanes();
   }
 
-  context.fillStyle = "rgba(42, 115, 132, 0.16)";
-  context.strokeStyle = "rgba(115, 222, 228, 0.58)";
-  context.lineWidth = 1.5;
-  context.beginPath();
-  context.arc(0, 0, 45, 0, Math.PI * 2);
-  context.fill();
-  context.stroke();
-  context.fillStyle = "#c0f4f3";
-  context.font = "700 10px Segoe UI, sans-serif";
-  context.textAlign = "center";
-  context.fillText("ION CORE", 0, 4);
+  drawIsotopeCore();
   context.restore();
 
   drawParticleHazard();
