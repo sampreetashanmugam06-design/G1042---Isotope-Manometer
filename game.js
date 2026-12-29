@@ -41,11 +41,11 @@ const LEVELS = Object.freeze([
   }),
   Object.freeze({
     id: 2,
-    name: "Split-Lane Dual-Target Challenge",
+    name: "Dual-Target Arena",
     type: "Split-lane",
-    roomLabel: "SPLIT-LANE CHALLENGE · 30s",
+    roomLabel: "SPLIT-LANE ARENA · 30s",
     timeLimitSeconds: 30,
-    objective: "Equalize both lane targets within ±0.05 kPa before time expires. Trail contact briefly blocks the affected route.",
+    objective: "Equalize both lane targets within ±0.05 kPa before the 30-second timer expires. Trail contact briefly blocks the affected route.",
     equalizeThreshold: 0.05,
     trailCollisionEnabled: true,
     targets: Object.freeze([
@@ -359,7 +359,7 @@ function renderGameState() {
     const nextLevel = LEVELS[currentLevelIndex + 1];
     stateEyebrow.textContent = `${getPlayerName(currentPlayerIndex).toUpperCase()} · CLEAN PASS ×${comboCount}`;
     stateMessage.textContent = nextLevel
-      ? `${getPlayerName(currentPlayerIndex)} secured the pass. ${hasActiveCountdown() ? `Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. ` : ""}Pass controls to ${getPlayerName((currentPlayerIndex + 1) % 2)} for ${nextLevel.name}.`
+      ? `${getPlayerName(currentPlayerIndex)} secured the pass. ${hasActiveCountdown() ? `Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. ` : ""}Pass controls to ${getPlayerName((currentPlayerIndex + 1) % 2)} for ${nextLevel.name}${nextLevel.timeLimitSeconds ? ` (${nextLevel.timeLimitSeconds} seconds).` : "."}`
       : `${getPlayerName(currentPlayerIndex)} secured the final pass. ${hasActiveCountdown() ? `Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. ` : ""}All targets are complete.`;
     stateAction.textContent = nextLevel
       ? `Begin Level ${nextLevel.id}`
@@ -1075,7 +1075,7 @@ function drawCyclotron() {
   for (const [index, target] of getCurrentLevel().targets.entries()) {
     const { x, y } = target.position;
     const isBlocked = isUnitBlocked(index);
-    const color = isBlocked ? "#ff667a" : index === 0 ? "#65e0e8" : "#f0c578";
+    const color = isBlocked ? "#ff667a" : target.color || (index === 0 ? "#65e0e8" : "#f0c578");
     context.save();
     context.shadowColor = color;
     context.shadowBlur = 15 + pulse * 5;
@@ -1115,7 +1115,13 @@ function drawCyclotron() {
   context.fillStyle = "rgba(131, 169, 185, 0.7)";
   context.font = "600 9px Segoe UI, sans-serif";
   context.textAlign = "center";
-  context.fillText("CYCLOTRON CONTAINMENT ARRAY", centerX, 72);
+  context.fillText(
+    getCurrentLevel().id === 2
+      ? "DUAL-TARGET ARENA · SPLIT LANES"
+      : "CYCLOTRON CONTAINMENT ARRAY",
+    centerX,
+    72
+  );
   context.fillStyle = "rgba(107, 142, 158, 0.65)";
   context.font = "8px Segoe UI, sans-serif";
   context.fillText("MAGNETIC FIELD: ACTIVE", centerX, GAME_HEIGHT - 35);
