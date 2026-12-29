@@ -115,15 +115,26 @@ const levelObjective = document.getElementById("levelObjective");
 const levelNumber = document.getElementById("levelNumber");
 const targetCount = document.getElementById("targetCount");
 const activeUnitLabel = document.getElementById("activeUnitLabel");
+const activePlayerLabel = document.getElementById("activePlayerLabel");
+const comboLabel = document.getElementById("comboCount");
+const playerOneScore = document.getElementById("playerOneScore");
+const playerTwoScore = document.getElementById("playerTwoScore");
 
 let previousFrameTime = 0;
 let elapsedTime = 0;
 let currentState = GAME_STATES.start;
 let currentLevelIndex = 0;
 let activeUnitIndex = 0;
+let currentPlayerIndex = 0;
+let comboCount = 0;
+let playerScores = [0, 0];
 
 function getCurrentLevel() {
   return LEVELS[currentLevelIndex];
+}
+
+function getPlayerName(index) {
+  return `Player ${index + 1}`;
 }
 
 function isCurrentLevelEqualized() {
@@ -178,6 +189,10 @@ function renderGameState() {
   targetCount.textContent = String(level.targets.length).padStart(2, "0");
   activeUnitIndex = Math.min(activeUnitIndex, level.targets.length - 1);
   activeUnitLabel.textContent = level.targets[activeUnitIndex].label;
+  activePlayerLabel.textContent = getPlayerName(currentPlayerIndex).toUpperCase();
+  comboLabel.textContent = `×${comboCount}`;
+  playerOneScore.textContent = String(playerScores[0]);
+  playerTwoScore.textContent = String(playerScores[1]);
 
   if (isPlaying) {
     return;
@@ -191,16 +206,18 @@ function renderGameState() {
 
   if (currentState === GAME_STATES.start) {
     stateEyebrow.textContent = `LEVEL ${String(level.id).padStart(2, "0")} · ${level.type.toUpperCase()}`;
-    stateMessage.textContent = level.objective;
+    stateMessage.textContent = `${level.objective} ${getPlayerName(currentPlayerIndex)} starts; pass controls after each clean pass.`;
   } else if (currentState === GAME_STATES.levelComplete) {
     const nextLevel = LEVELS[currentLevelIndex + 1];
-    stateEyebrow.textContent = `LEVEL ${String(level.id).padStart(2, "0")} · CLEAN PASS`;
+    stateEyebrow.textContent = `${getPlayerName(currentPlayerIndex).toUpperCase()} · CLEAN PASS ×${comboCount}`;
     stateMessage.textContent = nextLevel
-      ? `${level.name} equalized within ±${level.equalizeThreshold.toFixed(2)} kPa. Next: ${nextLevel.name}.`
-      : `${level.name} equalized within ±${level.equalizeThreshold.toFixed(2)} kPa. All targets are complete.`;
+      ? `${getPlayerName(currentPlayerIndex)} secured the pass. Combo ×${comboCount}. Pass controls to ${getPlayerName((currentPlayerIndex + 1) % 2)} for ${nextLevel.name}.`
+      : `${getPlayerName(currentPlayerIndex)} secured the final pass. Combo ×${comboCount}. All targets are complete.`;
     stateAction.textContent = nextLevel
       ? `Begin Level ${nextLevel.id}`
       : "Finish campaign";
+  } else if (currentState === GAME_STATES.win) {
+    stateMessage.textContent = `Final combo ×${comboCount}. Score — Player 1: ${playerScores[0]}, Player 2: ${playerScores[1]}.`;
   }
 }
 
@@ -226,6 +243,9 @@ const gameManager = Object.freeze({
   start() {
     currentLevelIndex = 0;
     activeUnitIndex = 0;
+    currentPlayerIndex = 0;
+    comboCount = 0;
+    playerScores = [0, 0];
     elapsedTime = 0;
     resetUnitPressures();
     transitionTo(GAME_STATES.playing);
@@ -242,6 +262,8 @@ const gameManager = Object.freeze({
       throw new Error("Cannot trigger a clean pass before all target pressures are equalized");
     }
 
+    comboCount += 1;
+    playerScores[currentPlayerIndex] += 1;
     transitionTo(GAME_STATES.levelComplete);
   },
   continueLevel() {
@@ -256,17 +278,22 @@ const gameManager = Object.freeze({
 
     currentLevelIndex += 1;
     activeUnitIndex = 0;
+    currentPlayerIndex = (currentPlayerIndex + 1) % playerScores.length;
     transitionTo(GAME_STATES.playing);
   },
   win() {
     transitionTo(GAME_STATES.win);
   },
   gameOver() {
+    comboCount = 0;
     transitionTo(GAME_STATES.gameOver);
   },
   restart() {
     currentLevelIndex = 0;
     activeUnitIndex = 0;
+    currentPlayerIndex = 0;
+    comboCount = 0;
+    playerScores = [0, 0];
     elapsedTime = 0;
     resetUnitPressures();
     transitionTo(GAME_STATES.playing);
@@ -276,6 +303,15 @@ const gameManager = Object.freeze({
   },
   get pressures() {
     return [...unitPressures];
+  },
+  get currentPlayer() {
+    return currentPlayerIndex + 1;
+  },
+  get combo() {
+    return comboCount;
+  },
+  get scores() {
+    return [...playerScores];
   },
   get level() {
     return getCurrentLevel();

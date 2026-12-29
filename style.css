@@ -167,6 +167,14 @@ h2 {
   color: #e8c47e;
 }
 
+#activePlayerLabel {
+  color: var(--color-cyan);
+}
+
+#comboCount {
+  color: #71e0b4;
+}
+
 .canvas-frame {
   position: relative;
   padding: 1px;
