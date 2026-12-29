@@ -89,17 +89,17 @@ const STATE_PRESENTATION = Object.freeze({
     eyebrow: "Threshold achieved",
     title: "Clean pass!",
     message: "",
-    action: "",
+    action: "Continue",
   },
   win: {
     eyebrow: "Mission complete",
-    title: "Research complete",
+    title: "Campaign complete",
     message: "All simulation objectives have been completed.",
-    action: "Run simulation again",
+    action: "Play again",
   },
   gameover: {
-    eyebrow: "Simulation halted",
-    title: "Containment lost",
+    eyebrow: "Simulation failed",
+    title: "Game over",
     message: "The run has ended. Restart to try again.",
     action: "Restart simulation",
   },
@@ -351,6 +351,9 @@ function renderGameState() {
   renderTimer();
   renderStabilityMeter();
   gameOverlay.classList.toggle("game-overlay--start", currentState === GAME_STATES.start);
+  gameOverlay.classList.toggle("game-overlay--level-complete", currentState === GAME_STATES.levelComplete);
+  gameOverlay.classList.toggle("game-overlay--win", currentState === GAME_STATES.win);
+  gameOverlay.classList.toggle("game-overlay--game-over", currentState === GAME_STATES.gameOver);
   gameOverlay.hidden = isPlaying;
   gameOverlay.setAttribute("aria-hidden", String(isPlaying));
 
@@ -389,7 +392,7 @@ function renderGameState() {
       : `${getPlayerName(currentPlayerIndex)} secured the final pass. ${hasActiveCountdown() ? `Combo ×${comboCount}, +${CLEAN_PASS_TIME_BONUS_SECONDS}s. ` : ""}All targets are complete.`;
     stateAction.textContent = nextLevel
       ? `Begin Level ${nextLevel.id}`
-      : "Finish campaign";
+      : "View final results";
   } else if (currentState === GAME_STATES.win) {
     stateMessage.textContent = hasActiveCountdown()
       ? `Final combo ×${comboCount}. Score — Player 1: ${playerScores[0]}, Player 2: ${playerScores[1]}. Time remaining: ${formatTime(timeRemaining)}.`
@@ -398,6 +401,10 @@ function renderGameState() {
     stateEyebrow.textContent = "Pressure safety interlock";
     stateTitle.textContent = "Tank blowout";
     stateMessage.textContent = `Tank ${blownTankIndex + 1} exceeded the ${TANK_BLOWOUT_THRESHOLD_MPA.toFixed(1)} MPa safety limit. The run has ended.`;
+  } else if (currentState === GAME_STATES.gameOver && hasActiveCountdown() && timeRemaining === 0) {
+    stateEyebrow.textContent = "Countdown expired";
+    stateTitle.textContent = "Time expired";
+    stateMessage.textContent = "Both lane targets were not stabilized before the arena countdown ended.";
   }
 }
 

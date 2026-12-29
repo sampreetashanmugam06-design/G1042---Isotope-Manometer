@@ -435,6 +435,78 @@ h2 {
   color: var(--color-cyan);
 }
 
+.game-overlay--level-complete {
+  background: radial-gradient(ellipse at center, rgba(106, 80, 37, 0.3), rgba(4, 10, 17, 0.86));
+}
+
+.game-overlay--level-complete .overlay-card {
+  border-color: rgba(240, 197, 120, 0.48);
+  box-shadow: 0 18px 56px rgba(0, 0, 0, 0.42), 0 0 34px rgba(240, 197, 120, 0.1);
+}
+
+.game-overlay--level-complete .overlay-card .eyebrow {
+  color: #f0c578;
+}
+
+.game-overlay--level-complete .state-action {
+  border-color: rgba(240, 197, 120, 0.65);
+  color: #1b160d;
+  background: #f0c578;
+}
+
+.game-overlay--level-complete .state-action:hover {
+  background: #f7d69b;
+  box-shadow: 0 0 20px rgba(240, 197, 120, 0.24);
+}
+
+.game-overlay--win {
+  background: radial-gradient(ellipse at center, rgba(34, 102, 77, 0.32), rgba(4, 10, 17, 0.86));
+}
+
+.game-overlay--win .overlay-card {
+  border-color: rgba(113, 224, 180, 0.5);
+  box-shadow: 0 18px 56px rgba(0, 0, 0, 0.42), 0 0 36px rgba(113, 224, 180, 0.11);
+}
+
+.game-overlay--win .overlay-card .eyebrow {
+  color: #71e0b4;
+}
+
+.game-overlay--win .state-action {
+  border-color: rgba(113, 224, 180, 0.68);
+  color: #071912;
+  background: #71e0b4;
+}
+
+.game-overlay--win .state-action:hover {
+  background: #91edc6;
+  box-shadow: 0 0 20px rgba(113, 224, 180, 0.26);
+}
+
+.game-overlay--game-over {
+  background: radial-gradient(ellipse at center, rgba(111, 39, 54, 0.34), rgba(4, 10, 17, 0.88));
+}
+
+.game-overlay--game-over .overlay-card {
+  border-color: rgba(255, 102, 122, 0.5);
+  box-shadow: 0 18px 56px rgba(0, 0, 0, 0.42), 0 0 36px rgba(255, 102, 122, 0.1);
+}
+
+.game-overlay--game-over .overlay-card .eyebrow {
+  color: #ff8292;
+}
+
+.game-overlay--game-over .state-action {
+  border-color: rgba(255, 102, 122, 0.65);
+  color: #210b10;
+  background: #ff8292;
+}
+
+.game-overlay--game-over .state-action:hover {
+  background: #ffa0ac;
+  box-shadow: 0 0 20px rgba(255, 102, 122, 0.24);
+}
+
 .game-overlay--start .overlay-card h3 {
   font-size: clamp(21px, 4vw, 34px);
   letter-spacing: 0.015em;
